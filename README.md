@@ -44,7 +44,14 @@ About 450 mice and keyboards from Logitech, Razer, Corsair, SteelSeries, ASUS an
 | Linux | Builds and passes its tests. Needs people to try it with real devices, and the [udev rules](packaging) |
 | macOS | The code is prepared, nobody has run it yet |
 
-The project is young. There is no ready-made download yet, so for now you [build it yourself](#build).
+## Download
+
+Get `Desktopus.exe` from the [latest release](https://github.com/dafex301/desktopus/releases/latest), put it in a folder where it can stay, and open it.
+There is nothing to install. On Linux and macOS, [build it yourself](#build) for now.
+
+Windows may warn about an unknown publisher, because the file is not signed yet. It is built by
+[GitHub from this source](.github/workflows/release.yml), and `SHA256SUMS.txt` lets you check that you have the same file.
+The project is young: it asks before it changes something nobody has tried.
 
 ## Contribute
 

@@ -90,4 +90,9 @@ cargo run -p desktopus-core -- studio
 | `ui` | The interface, plain HTML, CSS and JavaScript |
 | `ui/models` | One 3D model per file, data only |
 
+## Make a release
+
+For maintainers: set the version in `Cargo.toml` and `app/tauri.conf.json`, run `cargo check`, commit, and push a tag such as `v0.2.0`.
+GitHub builds the app and leaves a draft. Try the file, write what is new, and publish it.
+
 By contributing you agree that your work is published under the [MIT licence](LICENSE).

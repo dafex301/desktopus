@@ -1,0 +1,31 @@
+# Builds the download for Windows when a tag such as v0.1.0 is pushed. The release stays a draft until someone has tried it.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      # So that it runs without installing Microsoft's runtime first.
+      RUSTFLAGS: -C target-feature=+crt-static
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: The tag must be the version of the app
+        run: grep -q "^version = \"${TAG#v}\"$" Cargo.toml && grep -q "\"version\": \"${TAG#v}\"" app/tauri.conf.json
+      - run: cargo build --release --locked -p desktopus-app --features custom-protocol
+      - name: Collect the files
+        run: |
+          mkdir out
+          cp target/release/desktopus-app.exe out/Desktopus.exe
+          node tools/notices.mjs > out/THIRD-PARTY-NOTICES.txt
+          cd out && sha256sum Desktopus.exe > SHA256SUMS.txt
+      - run: gh release create "$TAG" out/* --draft --verify-tag --title "Desktopus ${TAG#v}" --notes "Not tried yet."
