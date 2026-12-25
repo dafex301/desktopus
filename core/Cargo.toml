@@ -30,7 +30,7 @@ perihub-core = { path = "../vendor/perihub-core" }
 # Shared, so Desktopus never takes a keyboard or mouse away from the system.
 [target.'cfg(target_os = "macos")'.dependencies]
 hidapi = { version = "2", features = ["macos-shared-device"] }
-ddc = "0.2"
+ddc = "0.3"
 ddc-macos = "0.2.2"
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
