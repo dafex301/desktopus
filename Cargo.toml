@@ -1,0 +1,17 @@
+[workspace]
+members = ["core", "app"]
+exclude = ["vendor"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[profile.dev]
+debug = 0
+[profile.release]
+strip = true
+lto = "fat"
+codegen-units = 1
+opt-level = "s"

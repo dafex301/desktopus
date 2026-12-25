@@ -1,0 +1,5 @@
+# Lets the logged-in user change monitor settings (DDC/CI). Copy to /etc/udev/rules.d.
+# Only the channels of graphics cards are opened, not the ones on the mainboard.
+# The i2c-dev module must be loaded: echo i2c-dev | sudo tee /etc/modules-load.d/i2c-dev.conf
+# Then restart.
+SUBSYSTEM=="i2c-dev", ATTRS{class}=="0x03*", TAG+="uaccess"

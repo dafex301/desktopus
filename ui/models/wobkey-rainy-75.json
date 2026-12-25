@@ -1,0 +1,11 @@
+{
+  "id": "wobkey-rainy-75",
+  "kind": "keyboard",
+  "notes": "After photos of the keyboard. The plain keyboard body was made from it, so only the keys in other colours are left.",
+  "modifiers": ["0.14", "1.13", "1.14", "2.0", "2.13", "3.0", "3.15", "4.0", "4.13", "5.0", "5.1", "5.2", "5.10", "5.11", "5.15", "3.14"],
+  "accents": ["0.0", "3.13", "5.8"],
+  "finishes": {
+    "White": {},
+    "Black": {"accents": ["0.0", "3.13", "5.8", "5.13", "5.14", "5.15"]}
+  }
+}

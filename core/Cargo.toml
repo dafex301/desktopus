@@ -1,0 +1,42 @@
+[package]
+name = "desktopus-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Scan, read and configure USB mice, keyboards and controllers"
+
+[[bin]]
+name = "desktopus"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "6"
+sha2 = "0.10"
+base64 = "0.23"
+tungstenite = "0.30"
+
+[target.'cfg(windows)'.dependencies]
+hidapi = { version = "2", default-features = false, features = ["windows-native"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_Devices_HumanInterfaceDevice", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties", "Win32_Devices_Display", "Win32_Graphics_Gdi"] }
+windows = { version = "0.62", features = ["Win32_Devices_FunctionDiscovery", "Win32_Devices_Properties", "Win32_Foundation", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_Media_DirectShow", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Ole", "Win32_System_Variant", "Win32_UI_Shell_PropertiesSystem"] }
+windows-registry = "0.6"
+
+# PeriHub's drivers, for the systems it supports.
+[target.'cfg(any(windows, target_os = "linux"))'.dependencies]
+perihub-core = { path = "../vendor/perihub-core" }
+
+# Shared, so Desktopus never takes a keyboard or mouse away from the system.
+[target.'cfg(target_os = "macos")'.dependencies]
+hidapi = { version = "2", features = ["macos-shared-device"] }
+ddc = "0.2"
+ddc-macos = "0.2.2"
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+hidapi = { version = "2", default-features = false, features = ["linux-native-basic-udev"] }
+
+# Reads the system's controller events. Windows and macOS need nothing extra.
+[target.'cfg(target_os = "linux")'.dependencies]
+gilrs = "0.11"
+libc = "0.2"

@@ -1,0 +1,10 @@
+{
+  "id": "aoc-u27g4xm",
+  "kind": "monitor",
+  "extends": "aoc-24g4",
+  "notes": "Size without the stand from the maker. The stand is measured in the maker's photos.",
+  "size": {"width": 614, "height": 366.4, "depth": 59.4},
+  "standing": 510,
+  "bezel": {"sides": 7, "top": 7, "bottom": 19},
+  "stand": {"width": 48, "length": 240, "spread": 47, "thick": 20, "accent": 0, "window": {"at": [11, 104], "width": 19, "height": 54}}
+}

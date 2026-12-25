@@ -1,0 +1,53 @@
+/* Controls of the monitor, sound, camera and microphone pages. Everything else is in style.css. */
+.screen, .preview { display: block; width: 100%; border-radius: 20px; overflow: hidden; }
+.preview { position: relative; background: var(--surface); }
+.preview canvas { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.preview span { position: absolute; left: 10px; bottom: 10px; padding: 5px 12px; border-radius: 15px; background: var(--panel); color: var(--text); font-size: 14px; font-weight: 600; }
+
+/* Equalizer */
+.eq { display: block; width: 100%; border-radius: 20px; background: var(--surface); touch-action: none; }
+.eq text { fill: var(--text-muted); font-size: 14px; font-weight: 400; }
+.eq .value { fill: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.eq .value.on { fill: var(--accent); }
+.eq path { fill: none; }
+.eq .bar { stroke: var(--line); stroke-width: 4; stroke-linecap: round; }
+.eq .zero { stroke: var(--line); stroke-width: 1.5; }
+.eq .curve, .curves .curve { fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.eq .area, .curves .area { fill: var(--accent); opacity: .16; }
+.point { cursor: grab; outline: none; }
+.point:active { cursor: grabbing; }
+.point circle { fill: var(--panel); stroke: var(--accent); stroke-width: 4; }
+.point .reach { fill: transparent; stroke: none; }
+.point.on circle:not(.reach) { fill: var(--accent); }
+.point:focus-visible .reach { stroke: var(--accent); stroke-width: 3; r: 16px; }
+.point.off, .value.off { opacity: .45; }
+.curves .look svg { width: 100%; height: 40px; margin-bottom: 8px; border-radius: 10px; background: var(--panel); }
+.curves .curve { stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.curves .look { padding-bottom: 10px; }
+
+/* Numbers side by side */
+.fields { display: flex; gap: 6px; }
+.fields label { flex: 1; min-width: 0; display: grid; gap: 6px; font-size: 14px; color: var(--text-muted); }
+.fields input { width: 100%; color: var(--text); font-variant-numeric: tabular-nums; appearance: textfield; }
+.fields input::-webkit-inner-spin-button { appearance: none; }
+.login { display: grid; gap: 14px; }
+.login label:last-child { flex: 0 0 96px; }
+
+/* The settings of an effect sit in one quiet block under its switch */
+.inset { margin-top: 12px; padding: 16px; border-radius: 20px; background: var(--surface); gap: 14px; }
+
+.meter { display: flex; gap: 4px; height: 32px; margin-top: 8px; }
+.meter i { flex: 1; border-radius: 4px; background: var(--line); }
+.meter .on { background: var(--accent); }
+
+/* One calm step at a time */
+.step { display: grid; gap: 6px; padding: 20px; border-radius: 20px; background: var(--surface); }
+.step b { font-size: 20px; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
+.step p { font-size: 15px; color: var(--text-muted); }
+.step .option { margin-top: 8px; }
+.step input[type=range] { height: 20px; opacity: 1; pointer-events: none; }
+.step input[type=range]::-webkit-slider-thumb { width: 0; height: 0; border: 0; }
+.rounds { display: flex; gap: 6px; margin-bottom: 10px; }
+.rounds i { flex: 1; height: 8px; border-radius: 4px; background: var(--line); }
+.rounds .on { background: var(--accent); }
+[data-item=listen] .option:not(:nth-child(3)), [data-item=sounds] .option { flex: 1 1 0; min-height: 88px; border-radius: 20px; font-size: 17px; }

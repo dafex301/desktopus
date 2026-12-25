@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desktopus: 3D model preview</title>
+<style>
+  @font-face { font-family: Onest; font-weight: 100 900; src: url(/ui/assets/fonts/onest-latin-wght-normal.woff2) format("woff2"); }
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 20px 24px; background: light-dark(#eceef0, #101113); color: light-dark(#1b1d20, #f2f3f4); font: 500 15px/1.4 Onest, "Segoe UI", sans-serif; }
+  h1 { margin: 0 0 14px; font-size: 26px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-bottom: 12px; }
+  .row label { display: flex; gap: 6px; align-items: center; }
+  select, button { font: inherit; color: inherit; background: light-dark(#fff, #25272b); border: 0; border-radius: 12px; padding: 8px 12px; }
+  button[aria-pressed=true] { background: #3b6fd1; color: #fff; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .two > div { position: relative; height: 62vh; min-height: 300px; border-radius: 28px; overflow: hidden; background: light-dark(#d0dcf3, #2a364c); }
+  #stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #photo { display: grid; place-items: center; }
+  #photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #problems { white-space: pre-wrap; font-weight: 700; }
+  [hidden] { display: none !important; }
+</style>
+<script type="module" src="/tools/model-preview.js"></script>
+</head>
+<body>
+<h1>3D model preview</h1>
+<div class="row">
+  <label>Model <select id="model"></select></label>
+  <label>Finish <select id="finish"></select></label>
+  <label id="layout">Device file <select id="device"></select></label>
+  <label id="count">Buttons <select id="buttons"><option value="22">22, with paddles and extra bumpers</option><option value="20">20, with paddles</option><option value="18">18</option></select></label>
+  <label><input type="checkbox" id="light"> Lights on</label>
+</div>
+<div class="row">
+  <div class="row" role="group" aria-label="Side" id="sides" style="margin: 0"></div>
+  <label>Your photo, stays on this computer <input type="file" id="own" accept="image/*"></label>
+</div>
+<div class="two">
+  <div id="stage"></div>
+  <div id="photo"><span>Choose a photo from the same side</span></div>
+</div>
+<p id="problems" role="status"></p>
+<p id="facts"></p>
+</body>
+</html>

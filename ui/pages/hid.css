@@ -1,0 +1,51 @@
+/* The controls that ui/pages/parts.js adds. Only colours of theme.js. */
+.inset { padding: 18px; border-radius: 20px; background: var(--surface); }
+.inset > svg { display: block; width: 100%; }
+.inset .option, .inset select, .inset input { background-color: var(--panel); }
+.inset .option[aria-pressed=true] { background-color: var(--accent); }
+
+.stages { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 6px; margin: 10px 0 14px; }
+.stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 68px; border-radius: 16px; background: var(--surface); font-weight: 600; font-variant-numeric: tabular-nums; }
+.stage i { width: 22px; height: 6px; border-radius: 3px; background: var(--line); box-shadow: inset 0 0 0 1px rgb(128 128 128 / .35); }
+.stage[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+.stage.skipped span { opacity: .55; }
+.stages.many .stage { font-size: 15px; }
+.row-head[hidden] + .stages { margin-top: 0; }
+.exact { width: 92px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; appearance: textfield; }
+.exact::-webkit-inner-spin-button { display: none; }
+.unit { font-weight: 700; }
+
+.mapping:has(> .items:not([hidden])) { padding-bottom: 14px; }
+
+.keymap { display: flex; flex-direction: column; gap: 14px; }
+.keymap > select { width: 100%; max-width: none; }
+.key { display: flex; align-items: center; gap: 16px; }
+.key > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.key .label { flex: none; }
+.cap { flex: none; display: grid; place-items: center; min-width: 72px; max-width: 128px; height: 72px; padding: 0 12px 6px; border-radius: 18px; background: var(--accent); color: var(--on-accent); font-size: 24px; font-weight: 700; line-height: 1.05; text-align: center; overflow-wrap: anywhere; box-shadow: inset 0 -6px 0 rgb(0 0 0 / .18); }
+.cap.long { font-size: 16px; }
+.none .cap { background: var(--line); }
+.none .key { display: none; }
+.job { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 0 16px 0 14px; text-align: left; }
+.job::after { content: ""; flex: none; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -2px; }
+.job[aria-expanded=true]::after { rotate: 225deg; translate: 0 2px; }
+.find { display: flex; flex-direction: column; gap: 12px; }
+.jobs { display: flex; flex-direction: column; gap: 14px; max-height: 300px; margin-right: -12px; padding: 3px 12px 3px 3px; margin-left: -3px; overflow: hidden auto; }
+.jobs .options { margin-top: 6px; }
+.jobs .option { flex: 0 1 auto; min-width: 44px; }
+.jobs .note, .keymap > .note { margin: 0; }
+.changed { display: flex; flex-wrap: wrap; gap: 6px; }
+.changed .option { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px; font-weight: 500; }
+
+.check { display: flex; align-items: center; gap: 12px; }
+.check .option { flex: none; }
+
+.live { display: flex; align-items: center; gap: 12px; }
+.live > svg { flex: none; width: 64px; height: 64px; }
+.live.waiting > svg { opacity: .45; }
+.sent { flex: 1; min-width: 0; min-height: 64px; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.sent .label { flex: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { min-height: 30px; padding: 4px 12px; border-radius: 15px; background: var(--panel); font-size: 15px; font-weight: 600; }
+.chip.on { background: var(--accent); color: var(--on-accent); }
+.waiting .chips { display: none; }

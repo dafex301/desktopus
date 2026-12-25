@@ -1,0 +1,105 @@
+<p align="center"><img src="ui/assets/desktopus.svg" width="112" alt=""></p>
+<h1 align="center">Desktopus</h1>
+<p align="center">One small app for everything on your desk, instead of one heavy app per brand.</p>
+
+![The device page: a card with a 3D model for each keyboard, mouse, microphone, camera, sound card and monitor](docs/images/devices.webp)
+
+## Why
+
+You buy a mouse, a keyboard, a controller and a webcam, and each one wants its own program. Many of those are heavy, start with
+your computer, ask for an account, or come from a download page you would rather not trust. Some stop working when the maker
+moves on.
+
+The devices themselves are simple: a setting is a few bytes over USB. So we work out those bytes once, write them down in the
+open, and add the device here. After that nobody needs the maker's app for it again.
+
+Desktop plus octopus: one body, many arms, and each arm holds a device.
+
+- **Light.** Written in Rust. In the tray it uses about 5 MB of memory and no processor time.
+- **Private.** Works offline. No account, no tracking, no server.
+- **Careful.** Saves a backup before the first change, reads changes back, and never touches firmware.
+- **Open.** MIT licence. A device is one data file that anyone can add.
+
+## What it can do
+
+| | |
+|---|---|
+| Mouse | Buttons, DPI stages, polling rate, sleep time, battery |
+| Keyboard | Every key on every layer, lighting |
+| Controller | Live view, button profiles, stick and trigger range, motion, lights |
+| Monitor | Brightness, contrast, color, volume, input, scenes |
+| Camera | Color looks and LUTs through OBS Studio, exposure, focus, white balance |
+| Microphone | Level, mute, noise suppression and other effects through OBS Studio |
+| Sound | Equalizer with presets and a blind comparison, through Equalizer APO |
+
+![The page of a camera: its 3D model on the left, color looks on the right](docs/images/camera.webp)
+
+About 450 mice and keyboards from Logitech, Razer, Corsair, SteelSeries, ASUS and others work through
+[PeriHub](https://github.com/hex-dump/perihub)'s drivers. The [full device list](docs/devices.md) and
+[what was tested on real hardware](docs/features.md) are kept honest: a lot is built but still waits for someone who owns the device.
+
+| System | State |
+|---|---|
+| Windows 10 and 11 | Works, tested |
+| Linux | Builds and passes its tests. Needs people to try it with real devices, and the [udev rules](packaging) |
+| macOS | The code is prepared, nobody has run it yet |
+
+The project is young. There is no ready-made download yet, so for now you [build it yourself](#build).
+
+## Contribute
+
+You do not need to know Rust. The most useful things come from people who simply own a device.
+
+| You have | You can add | Start here |
+|---|---|---|
+| A device on the list | A test: does it work? Tell us what you tried | [Open an issue](../../issues/new/choose) |
+| A device that is missing | Its device report, saved with one click in the app | [Open an issue](../../issues/new/choose) |
+| A VIA keyboard or a sibling of a known mouse | A device file, data only | [Adding a device](docs/adding-a-device.md) |
+| Pictures and sizes of your device | Its real 3D shape, also without knowing 3D | [Adding a 3D model](docs/adding-a-3d-model.md) |
+| Some patience and a USB cable | A new protocol, by reverse engineering | [How we do it](CONTRIBUTING.md#reverse-engineering-a-device) |
+| A Mac or a Linux computer | A first real test there | [Build](#build) |
+| Rust, JavaScript, design or writing skills | Features, fixes, better texts | [CONTRIBUTING.md](CONTRIBUTING.md) |
+
+Using an AI assistant? Open this folder in it and say "add my device". [AGENTS.md](AGENTS.md) tells it how to do that safely.
+
+There is no server behind Desktopus. This repository is the database: device files in [`core/devices`](core/devices), 3D models
+in [`ui/models`](ui/models), protocols in [`core/src/families`](core/src/families). Everything new arrives as a pull request
+that people can read, and is part of the next version.
+
+## Planned
+
+1. Mouse and keyboard macros.
+2. Battery level of more keyboards. The Rainy 75 does not report it over 2.4 GHz
+   with factory firmware.
+3. Controller macros, profile names and light colours.
+4. Fetching new device files from this repository when you ask for it.
+5. Named profiles that switch by program, and low battery alerts.
+6. A guided recorder for unknown devices: change one setting at a time in the
+   vendor app and Desktopus works out the command. The method comes from usb-rea.
+
+## Build
+
+Needs [Rust](https://rustup.rs) and, on Windows, the MSVC build tools. On Linux, install the packages listed in
+[ci.yml](.github/workflows/ci.yml) first.
+
+```powershell
+cargo run -p desktopus-app
+cargo build --release -p desktopus-app --features custom-protocol
+```
+
+If linking fails with `LNK1104`, the folder path is too long. Move the project or set `CARGO_TARGET_DIR` to a short path.
+More for developers is in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Safety
+
+- Device files hold data only. They cannot add commands.
+- Only listed settings are ever written. Firmware update, reset and bootloader commands of devices are not used.
+- Monitors: ten standard settings and nothing else. Power and factory reset are not in the code.
+- Models nobody has tested ask for permission before the first change.
+
+Use it at your own risk. Desktopus is not affiliated with any device maker, and product names belong to their owners.
+
+## Credits and licence
+
+MIT, see [LICENSE](LICENSE). Desktopus stands on other people's research, above all
+[usb-rea](https://github.com/emirmrkaljevic/usb-rea) and [PeriHub](https://github.com/hex-dump/perihub): see [CREDITS.md](CREDITS.md).

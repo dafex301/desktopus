@@ -1,0 +1,22 @@
+[package]
+name = "desktopus-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+desktopus-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-autostart = "2"
+# The same version as in the plugin, to find the entry of the old name.
+auto-launch = "0.6"
+
+[features]
+# Release builds need this; `cargo tauri build` turns it on by itself.
+custom-protocol = ["tauri/custom-protocol"]

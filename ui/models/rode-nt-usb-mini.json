@@ -1,0 +1,15 @@
+{
+  "id": "rode-nt-usb-mini",
+  "kind": "mic",
+  "notes": "Outer sizes from the maker. Grille, knob and bow measured in the maker's photos.",
+  "size": {"width": 54.5, "height": 108, "depth": 43.9},
+  "standing": 141.9,
+  "corner": 15,
+  "grille": 72,
+  "knob": {"height": 14, "radius": 6},
+  "foot": {"radius": 44.6, "thickness": 9},
+  "bow": {"height": 56, "width": 11},
+  "finishes": {
+    "Black": {"body": "#202123", "grille": "#34363a", "stand": "#1c1d1f", "knob": "#141517", "mark": "#d9dadc"}
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The windows may only call Desktopus's own commands",
+  "windows": ["main", "tray"],
+  "permissions": ["core:default"]
+}

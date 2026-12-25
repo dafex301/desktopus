@@ -1,0 +1,25 @@
+{
+  "id": "focusrite-scarlett-solo-3",
+  "kind": "interface",
+  "notes": "Third generation. Outer sizes from the maker, the front measured in photos.",
+  "size": {"width": 143.5, "height": 43.5, "depth": 95.8},
+  "corner": 5.5,
+  "rim": 2.2,
+  "controls": [
+    {"type": "xlr", "at": [-53.5, 0.5], "radius": 11},
+    {"type": "knob", "name": "gain_1", "label": "1", "at": [-30, 9], "radius": 6},
+    {"type": "button", "label": "48V", "at": [-36.3, -10.8], "radius": 3},
+    {"type": "button", "label": "Air", "at": [-24.3, -10.8], "radius": 3},
+    {"type": "jack", "at": [-9, -5.7], "radius": 4.6},
+    {"type": "knob", "name": "gain_2", "label": "2", "at": [6, 9], "radius": 6},
+    {"type": "button", "label": "Inst", "at": [6, -10.8], "radius": 3},
+    {"type": "line", "at": [18.7, 0], "radius": 1},
+    {"type": "knob", "name": "knob", "label": "Monitor", "at": [35.3, 0], "radius": 11.8},
+    {"type": "light", "name": "usb", "at": [47.5, 15], "radius": 1},
+    {"type": "button", "name": "direct", "label": "Direct", "at": [57.7, 9], "radius": 3},
+    {"type": "jack", "name": "headphones", "at": [57.7, -5.7], "radius": 4.6}
+  ],
+  "finishes": {
+    "Red": {"body": {"color": "#c21d28", "metalness": 0.45, "roughness": 0.38}, "front": "#141416", "knob": "#2a2c30", "cap": {"color": "#a4a8ae", "metalness": 0.9, "roughness": 0.32}, "mark": "#e4e5e7"}
+  }
+}

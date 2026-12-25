@@ -1,0 +1,22 @@
+{
+  "id": "example-office-mouse",
+  "kind": "mouse",
+  "notes": "An example for docs/adding-a-3d-model.md: a plain office mouse with two buttons and a wheel, no real product.",
+  "size": {"length": 114, "width": 62, "height": 38},
+  "outline": [[0.6, 10], [2, 16], [5, 21], [10, 25], [18, 27.6], [30, 28.8], [45, 29.6], [60, 30.6], [72, 31], [84, 30.2], [95, 27], [104, 21], [110, 13.5], [113, 7]],
+  "profile": [[0, 13], [8, 18], [20, 25], [34, 31.6], [48, 36.4], [60, 38], [70, 37.6], [82, 34.6], [94, 28.6], [104, 20.6], [110, 14], [114, 9]],
+  "buttons": {"length": 50, "bend": -6},
+  "wheel": {"at": 25, "radius": 11, "height": 20.5, "width": 7},
+  "side_front": null,
+  "side_back": null,
+  "dpi": null,
+  "light": null,
+  "underside": {"receiver": null, "switch": false},
+  "details": [
+    {"on": "underside", "at": [0, -20], "size": [30, 12], "corner": 1.5, "height": 0.1, "paint": "accent"}
+  ],
+  "finishes": {
+    "Grey": {"body": {"color": "#5a5c60", "roughness": 0.6}, "base": "#242424", "wheel": "#2a2a2a", "rim": {"color": "#3a3b3e", "roughness": 0.5}, "accent": "#c9cbd0"},
+    "White": {"body": {"color": "#e9e9e6", "roughness": 0.35}, "base": "#d4d4d1", "feet": "#8d8d8a", "wheel": "#6b6e73", "rim": "#b9bbbf", "accent": "#f4f4f2"}
+  }
+}

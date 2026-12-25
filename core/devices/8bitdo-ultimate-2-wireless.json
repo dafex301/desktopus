@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "8bitdo-ultimate-2-wireless",
+  "name": "Ultimate 2 Wireless",
+  "vendor": "8BitDo",
+  "kind": "controller",
+  "family": "8bitdo-ultimate-2-wireless",
+  "match": [
+    {
+      "vid": "2dc8",
+      "pid": "310b",
+      "reported_id": "6012",
+      "connection": "USB"
+    },
+    {
+      "vid": "2dc8",
+      "pid": "6013",
+      "reported_id": "6013",
+      "connection": "2.4 GHz receiver"
+    },
+    {
+      "vid": "2dc8",
+      "pid": "6012"
+    }
+  ],
+  "support": {
+    "read_tested": false,
+    "write_tested": false
+  },
+  "controller": {
+    "sticks": "offset",
+    "labels": "xbox"
+  },
+  "notes": "Works on the cable and on its receiver. A profile starts working after you press the profile button on the controller.",
+  "credits": [
+    "MiguelSanzBr/8bitdo-ultimate2-linux",
+    "lemonxah/8bitdo"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "sony-dualsense",
+  "name": "DualSense",
+  "vendor": "Sony",
+  "kind": "controller",
+  "family": "detect-only",
+  "match": [
+    {
+      "vid": "054c",
+      "pid": "0ce6",
+      "connection": "USB"
+    }
+  ],
+  "support": {
+    "read_tested": false,
+    "write_tested": false
+  },
+  "controller": {
+    "sticks": "symmetric",
+    "labels": "playstation"
+  },
+  "notes": "",
+  "credits": [
+    "iitzrohan/ucon"
+  ]
+}

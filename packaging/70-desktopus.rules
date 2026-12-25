@@ -1,0 +1,5 @@
+# Lets the logged-in user talk to these devices. Copy to /etc/udev/rules.d, then replug them.
+KERNEL=="hidraw*", ATTRS{idVendor}=="1d57", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="2dc8", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="320f", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="3537", TAG+="uaccess"

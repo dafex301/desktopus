@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "nintendo-switch-pro-controller",
+  "name": "Switch Pro Controller",
+  "vendor": "Nintendo",
+  "kind": "controller",
+  "family": "detect-only",
+  "match": [
+    {
+      "vid": "057e",
+      "pid": "2009",
+      "connection": "USB"
+    }
+  ],
+  "support": {
+    "read_tested": false,
+    "write_tested": false
+  },
+  "controller": {
+    "sticks": "offset",
+    "labels": "nintendo"
+  },
+  "notes": "On a cable it stays silent until a game wakes it up, so connect it over Bluetooth.",
+  "credits": []
+}

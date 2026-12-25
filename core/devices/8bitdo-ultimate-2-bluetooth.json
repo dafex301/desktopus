@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "id": "8bitdo-ultimate-2-bluetooth",
+  "name": "Ultimate 2 Bluetooth",
+  "vendor": "8BitDo",
+  "kind": "controller",
+  "family": "8bitdo-ultimate-2-bt",
+  "match": [
+    {
+      "vid": "2dc8",
+      "pid": "310b",
+      "reported_id": "600f",
+      "connection": "USB"
+    },
+    {
+      "vid": "2dc8",
+      "pid": "310b",
+      "reported_id": "6011",
+      "connection": "2.4 GHz receiver"
+    },
+    {
+      "vid": "2dc8",
+      "pid": "3109",
+      "shared_id": true
+    }
+  ],
+  "support": {
+    "read_tested": true,
+    "write_tested": true,
+    "untried": ["triggers", "vibration", "options", "gyro"]
+  },
+  "controller": {"sticks": "offset", "labels": "nintendo"},
+  "model3d": "8bitdo-ultimate-2",
+  "notes": "A profile starts working after you press the profile button, in the middle at the bottom of the controller.",
+  "credits": [
+    "MiguelSanzBr/8bitdo-ultimate2-linux",
+    "ascendedent/8bitdo-Linux-Software",
+    "ClosetPie107/8bitdo-u2w-custom-firmware"
+  ]
+}

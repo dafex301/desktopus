@@ -1,0 +1,32 @@
+name: Add a device
+description: Your device is not supported yet
+labels: [device]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Exact name, as printed on the device or box
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How it is connected
+      options: [USB cable, 2.4 GHz receiver, Bluetooth]
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Device report
+      description: In Desktopus, choose "Save device report" and paste the file here. It holds no serial number.
+      render: json
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Link to the maker's app, if there is one
+  - type: markdown
+    attributes:
+      value: You can also add its real shape, even without knowing 3D. See docs/adding-a-3d-model.md.

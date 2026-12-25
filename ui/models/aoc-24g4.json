@@ -1,0 +1,14 @@
+{
+  "id": "aoc-24g4",
+  "kind": "monitor",
+  "notes": "Size of the screen from the maker. The stand is measured in photos.",
+  "size": {"width": 540, "height": 325, "depth": 50.6},
+  "standing": 493,
+  "corner": 4,
+  "bezel": {"sides": 6, "top": 6, "bottom": 20},
+  "buttons": 5,
+  "stand": {"shape": "legs", "width": 56, "depth": 40, "length": 225, "spread": 52, "thick": 21, "accent": 120},
+  "finishes": {
+    "Black": {"body": "#1a1b1d", "back": "#2b2d30", "stand": "#1b1c1e", "foot": "#55585d", "accent": "#c51f2b"}
+  }
+}

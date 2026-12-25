@@ -1,0 +1,873 @@
+# PeriHub: give the user with the active session access to the HID configuration interfaces.
+# Manual install:
+#   sudo cp 70-perihub.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+
+# Interface numbers (most systems already import them in 60-persistent-hidraw.rules).
+KERNEL=="hidraw*", SUBSYSTEMS=="usb", ENV{ID_USB_INTERFACE_NUM}=="", IMPORT{builtin}="usb_id"
+
+# SteelSeries Apex 3 TKL: only the configuration interface (lighting, brightness, key mapping).
+# The interfaces that report key presses stay closed: see 71-perihub-keys.rules.
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1622", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
+# Logitech mice with onboard memory (supported, experimental or read-only by the memory format each one
+# reports): the whole mouse. Their HID++ collection shares an interface with the mouse's movements and the
+# keys assigned to its buttons, so that interface is readable too; keyboards stay closed.
+# Logitech G502 HERO
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c08b", TAG+="uaccess"
+# Logitech G502 Proteus Core
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c07d", TAG+="uaccess"
+# Logitech G502 Proteus Spectrum
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c332", TAG+="uaccess"
+# Logitech G502 LIGHTSPEED
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c08d", TAG+="uaccess"
+# Logitech G502 X
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c099", TAG+="uaccess"
+# Logitech G502 X Wireless
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c098", TAG+="uaccess"
+# Logitech G502 X PLUS
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c095", TAG+="uaccess"
+# Logitech G Pro
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c085", TAG+="uaccess"
+# Logitech G Pro
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c08c", TAG+="uaccess"
+# Logitech G Pro Wireless
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c088", TAG+="uaccess"
+# Logitech G Pro X Superlight
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c094", TAG+="uaccess"
+# Logitech G102/G103/G203
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c084", TAG+="uaccess"
+# Logitech G102/G103/G203
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c092", TAG+="uaccess"
+# Logitech G102/G103/G203
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c09d", TAG+="uaccess"
+# Logitech G302
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c07f", TAG+="uaccess"
+# Logitech G303
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c080", TAG+="uaccess"
+# Logitech G303 Shroud Edition
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c097", TAG+="uaccess"
+# Logitech G402
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c07e", TAG+="uaccess"
+# Logitech G403
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c083", TAG+="uaccess"
+# Logitech G403 HERO
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c08f", TAG+="uaccess"
+# Logitech G403 Wireless
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c082", TAG+="uaccess"
+# Logitech G703
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c087", TAG+="uaccess"
+# Logitech G703 HERO
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c090", TAG+="uaccess"
+# Logitech G705
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c096", TAG+="uaccess"
+# Logitech G900
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c081", TAG+="uaccess"
+# Logitech G903
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c086", TAG+="uaccess"
+# Logitech G903 HERO
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c091", TAG+="uaccess"
+# Logitech MX518
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c08e", TAG+="uaccess"
+# Logitech PRO 2 LIGHTSPEED
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c09a", TAG+="uaccess"
+# Logitech PRO X 2 DEX
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c0a0", TAG+="uaccess"
+# Logitech PRO X 2
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c09b", TAG+="uaccess"
+# Logitech G304 X LIGHTSPEED
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c0a7", TAG+="uaccess"
+# Logitech G309 LIGHTSPEED
+# Over Bluetooth Low Energy: its own hidraw node, one for the whole mouse.
+KERNEL=="hidraw*", KERNELS=="0005:046D:B03C.*", TAG+="uaccess"
+# Logitech G604
+# Over Bluetooth Low Energy: its own hidraw node, one for the whole mouse.
+KERNEL=="hidraw*", KERNELS=="0005:046D:B024.*", TAG+="uaccess"
+
+# Logitech devices with HID++ on their own connection, without a receiver (read only or
+# experimental, untested): only the interface with their HID++ collections (usage page ff43), or the
+# Bluetooth node of a mouse that carries no typing. A device whose HID++ collections share a node with what
+# is typed on it is left out: one hidraw node holds both.
+# Logitech PRO X RAPID (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c35b", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# Logitech G316 X 75 (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c36a", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# Logitech G915 X
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c359", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# Logitech Signature M650 L (read only)
+# Over Bluetooth Low Energy: its own hidraw node, one for the whole mouse.
+KERNEL=="hidraw*", KERNELS=="0005:046D:B02A.*", TAG+="uaccess"
+
+# LIGHTSPEED receivers, for wireless Logitech mice (read-only until they are tested): only the
+# receiver's own HID++ interface (02). Movements and typing arrive on its other interfaces, which
+# stay closed, and so do the devices that Linux creates for the mice paired with it.
+KERNEL=="hidraw*", KERNELS=="0003:046D:C539.*", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+KERNEL=="hidraw*", KERNELS=="0003:046D:C53A.*", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+KERNEL=="hidraw*", KERNELS=="0003:046D:C53D.*", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+KERNEL=="hidraw*", KERNELS=="0003:046D:C53F.*", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+KERNEL=="hidraw*", KERNELS=="0003:046D:C541.*", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+KERNEL=="hidraw*", KERNELS=="0003:046D:C543.*", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+KERNEL=="hidraw*", KERNELS=="0003:046D:C545.*", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+KERNEL=="hidraw*", KERNELS=="0003:046D:C547.*", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+KERNEL=="hidraw*", KERNELS=="0003:046D:C54D.*", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+
+# Logi Bolt receiver: PeriHub only reads what is paired with it, for test reports.
+KERNEL=="hidraw*", KERNELS=="0003:046D:C548.*", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+
+# Unifying receivers (c52b, c532) are left out on purpose. Linux puts them in DJ mode, where what is
+# typed on the keyboards paired with them arrives on the same interface as HID++ (02): opening it
+# to the user would let any program running as the user read that typing. PeriHub offers the
+# optional 73-perihub-unifying.rules, with that warning, and reads them where another rule already
+# opens them, such as Solaar's.
+
+# Nano receiver (c52f), for office mice such as the M325 (read only): its HID++ interface (01). Linux's
+# hid-logitech-dj drives it as a receiver for a mouse only, and the collections of a test report (issue #428) show
+# no keyboard there, only the consumer keys and HID++.
+KERNEL=="hidraw*", KERNELS=="0003:046D:C52F.*", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
+# Logitech G300 (read only): interface 1, which holds its profiles. It also has a keyboard collection,
+# which sends only the keys assigned to the mouse's own buttons.
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c246", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
+# Corsair mice (experimental, untested), on their USB cable: only the control interface; the others report movements and clicks.
+# Corsair KATAR PRO
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b93", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair KATAR PRO XT
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bac", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair M55 RGB PRO
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b70", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair M65 RGB ULTRA
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b9e", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair M75
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bf0", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair SABRE RGB PRO
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b79", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair SABRE PRO CS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b7a", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair IRONCLAW RGB WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b4c", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair IRONCLAW WIRELESS SE
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b32", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair DARK CORE RGB PRO
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b80", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair DARK CORE RGB PRO SE
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b7e", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair HARPOON RGB WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b5e", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair HARPOON V2
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b2e", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair M65 RGB ULTRA WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bb5", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair M65 RGB ULTRA WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bd6", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair M75 WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bf1", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair M75 WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b08", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair M75 AIR WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bf2", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair NIGHTSABRE WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bb8", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair SCIMITAR RGB ELITE WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bdb", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair SCIMITAR ELITE WIRELESS SE
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b22", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair SABRE RGB PRO WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b98", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair DARKSTAR RGB WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bb2", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair SABRE V2 PRO
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b28", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair SABRE V2 PRO MG
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b29", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair SABRE V2 PRO CF
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b25", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair SCIMITAR RGB ELITE
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1be3", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair M55
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b03", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
+# Corsair keyboards (experimental, untested), on their USB cable: only the control interface (1). Key presses arrive on
+# interface 0, and in software mode on interface 2 (OpenLinkHub): both stay closed.
+# Corsair K55 PRO RGB
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1ba4", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K55 RGB PRO XT
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1ba1", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K55 CORE RGB
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bfe", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K55 CORE RGB
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b05", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K55 CORE TKL RGB
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b20", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K57 RGB WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b6e", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K60 RGB PRO
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1ba0", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K60 RGB PRO LP
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bad", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K60 RGB PRO TKL (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bc7", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K60 RGB PRO TKL (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bed", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K65 PLUS WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b10", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K65 PLUS WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b11", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K65 PLUS WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b23", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K65 PRO MINI
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bd7", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K65 RGB MINI
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1baf", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K65 RGB MINI
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bc3", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K65 RGB MINI
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bcf", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K70 CORE RGB
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bfd", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K70 CORE RGB
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bff", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K70 CORE RGB
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b0a", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K70 CORE TKL
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b01", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K70 CORE TKL WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b02", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K70 MAX
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bc0", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K70 PRO
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bb3", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K70 PRO
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bc4", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K70 PRO
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bc6", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K70 PRO
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bd4", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K70 PRO MINI WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bb6", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K70 PRO MINI WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bd3", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K70 PRO TKL
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b14", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K70 RGB TKL
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b73", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K70 RGB TKL CS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bb9", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K95 RGB PLATINUM XT
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b89", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K100 RGB
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b7c", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K100 RGB
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b7d", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K100 RGB
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bc5", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair K100 AIR WIRELESS
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bab", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair MAKR 75
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b04", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
+# Corsair wireless receivers (experimental, untested): only the control interface.
+# Corsair SLIPSTREAM WIRELESS USB Receiver
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1ba6", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair SLIPSTREAM WIRELESS USB Receiver
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bdc", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair SLIPSTREAM WIRELESS USB Receiver
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="2b00", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair HARPOON RGB WIRELESS receiver
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b65", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair DARK CORE RGB PRO SE receiver
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b7f", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair DARK CORE RGB PRO receiver
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b81", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair IRONCLAW RGB WIRELESS receiver
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b66", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Corsair KATAR PRO WIRELESS Gaming Dongle
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b94", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
+# ASUS ROG and TUF mice (experimental, untested; protocol from libratbag). The configuration collection
+# shares its interface with the mouse's movements and the keys assigned to its buttons, as on the
+# Logitech mice above. Where no source names that interface, the whole mouse is opened. The ROG Omni
+# receiver (0b05:1ace) is left out: it is shared with other devices and may carry a keyboard's typing.
+# ASUS ROG GX860 Buzzard
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1816", TAG+="uaccess"
+# ASUS ROG Chakram Core
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1958", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Chakram
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="18e3", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="18e5", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Chakram X
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a18", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a1a", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Gladius II
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1845", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# ASUS ROG Gladius II Origin
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1877", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# ASUS ROG Gladius II Origin PNK LTD
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="18cd", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# ASUS ROG Harpe Wireless
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a92", TAG+="uaccess"
+# ASUS ROG Gladius III Wireless AimPoint
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a70", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a72", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Harpe Ace Mini
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1b63", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Keris
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="195c", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Keris Wireless AimPoint
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a66", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a68", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Keris Wireless
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="195e", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1960", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Pugio
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1846", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# ASUS ROG Spatha X
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1979", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1977", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Strix Carry
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="18b4", TAG+="uaccess"
+# ASUS ROG Strix Impact II
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="18e1", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Strix Impact II Wireless
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1947", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1949", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Strix Impact III
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a88", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Strix Impact
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1847", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# ASUS ROG Gladius II Origin COD
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="18b1", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# ASUS ROG Strix Impact II Electro Punk
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1956", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Strix Impact II Moonlight White
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="19d2", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Gladius II Core
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="18dd", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Gladius III
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="197b", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Gladius III Wireless
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="197d", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="197f", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS ROG Gladius II Wireless
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="18a0", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# ASUS ROG Pugio II
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1906", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1908", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# ASUS TUF Gaming M3
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1910", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# ASUS TUF Gaming M5
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1898", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# ASUS TUF Gaming M3 Gen II
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a9b", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# ASUS TUF Gaming M4 Air
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1a03", TAG+="uaccess"
+# ASUS TUF Gaming Mini WL Mouse Miku
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1c56", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1c57", TAG+="uaccess"
+
+# SteelSeries mice (experimental, except the Rival 700 / 710, tested; commands from rivalcfg): only the interface rivalcfg sends
+# to. On the mice where that is interface 0 it also carries the mouse's movements and clicks, as on
+# the Logitech mice above. The 2.4 GHz receivers listed are the mice's own, not shared ones.
+# SteelSeries Aerox 3
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1836", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# SteelSeries Aerox 3 Wireless
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="183a", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="187a", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# SteelSeries Aerox 5
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1850", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# SteelSeries Aerox 5 Wireless
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1854", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="185e", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1862", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# SteelSeries Aerox 9 Wireless
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="185a", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1876", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# SteelSeries Kana v2
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="137a", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Kinzu v2
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1366", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1378", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Prime
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="182e", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="182a", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1856", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Prime Mini
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="184d", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# SteelSeries Prime+
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="182c", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Prime Wireless
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1842", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="184a", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# SteelSeries Rival 100 / Rival 105
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1702", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="170a", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="170b", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="170c", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1814", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Rival 110 / Rival 106
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1729", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1816", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Rival 3
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1824", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="184c", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# SteelSeries Rival 300 / Rival
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1384", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1392", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1710", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1712", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="171c", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1394", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="171a", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1716", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1714", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1718", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Rival 300S
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1810", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Rival 310
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1720", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="171e", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1736", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Rival 3 Gen 2
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1870", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# SteelSeries Rival 3 Wireless
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1830", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# SteelSeries Rival 3 Wireless Gen 2
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1872", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# SteelSeries Rival 5
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="183c", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="183e", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Rival 500
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="170e", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Rival 600
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1724", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="172e", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Rival 650 Wireless
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="172b", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1726", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Rival 700 / Rival 710
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1700", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1730", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Rival 95 / Rival 100 PC Bang
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1706", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1707", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1704", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1708", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Sensei 310
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1722", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Sensei [RAW]
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1369", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1362", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="136d", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="136f", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1380", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1390", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Sensei TEN
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1832", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1834", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# SteelSeries Aerox 3 Wireless (through its receiver)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1838", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1878", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# SteelSeries Aerox 5 Wireless (through its receiver)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1852", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="185c", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1860", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# SteelSeries Aerox 9 Wireless (through its receiver)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1858", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1874", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# SteelSeries Prime Wireless (through its receiver)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1840", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1848", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+
+# SteelSeries Apex Pro, Apex 7, Apex 7 TKL, Apex 5 and Apex 9 TKL (experimental, except the Apex Pro; facts from
+# OpenRGB and, for the OLED display of the first-generation models, apex-tux): only interface 1, the vendor
+# collection (usage page ffc0) of their lighting, brightness and (on Gen 1) display. The interfaces that carry the
+# keyboard, the mouse and the media keys, and the second vendor collection (interface 4), stay closed.
+# SteelSeries Apex Pro
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1610", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# SteelSeries Apex 7
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1612", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# SteelSeries Apex 7 TKL
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1618", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# SteelSeries Apex 5
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="161c", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# SteelSeries Apex 9 TKL
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1634", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
+# Razer mice (experimental, untested; facts from OpenRazer): only the interface OpenRazer sends to (0, or 3
+# on some newer mice). Interface 0 also carries the mouse's movements and clicks, as on the Logitech mice
+# above. Of receivers and docks, only those that OpenRazer documents as one mouse's own are here; some of those
+# dongles can also pair a Razer keyboard. Only the interface named above is opened on them.
+# Razer Orochi 2011
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0013", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0015", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga Epic
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="001f", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Abyssus 1800
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0020", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Mamba 2012 (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0024", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Mamba 2012 (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0025", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga 2012
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="002e", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Imperator 2012
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="002f", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Ouroboros
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0032", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Taipan
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0034", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga Hex (Red)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0036", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder 2013
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0037", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder 1800
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0038", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Orochi 2013
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0039", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga Epic Chroma (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="003e", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga Epic Chroma (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="003f", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga 2014
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0040", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga Hex
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0041", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Abyssus
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0042", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder Chroma
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0043", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Mamba Chroma (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0044", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Mamba Chroma (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0045", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Mamba Tournament Edition
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0046", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Orochi (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0048", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Diamondback Chroma
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="004c", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder 2000
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="004f", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga Hex V2
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0050", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga Chroma
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0053", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder 3500
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0054", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Lancehead (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0059", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Lancehead (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="005a", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Abyssus V2
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="005b", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder Elite
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="005c", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Abyssus 2000
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="005e", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Lancehead Tournament Edition
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0060", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Basilisk
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0064", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Basilisk Essential
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0065", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga Trinity
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0067", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Abyssus Elite (D.Va Edition)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="006a", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Abyssus Essential
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="006b", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Mamba Elite
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="006c", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder Essential
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="006e", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Lancehead Wireless (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="006f", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Lancehead Wireless (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0070", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder Essential (White Edition)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0071", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Mamba Wireless (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0072", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Mamba Wireless (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0073", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Viper
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0078", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Viper Ultimate (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="007a", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Viper Ultimate (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="007b", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V2 Pro (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="007c", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V2 Pro (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="007d", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Pro Click (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0080", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Basilisk X HyperSpeed
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0083", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V2
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0084", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Basilisk V2
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0085", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Basilisk Ultimate
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0086", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Basilisk Ultimate (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0088", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Viper Mini
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="008a", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V2 Mini
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="008c", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga Left Handed Edition 2020
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="008d", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga Pro (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="008f", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga Pro (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0090", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Viper 8KHz
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0091", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga X
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0096", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# Razer DeathAdder Essential (2021)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0098", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Basilisk V3
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0099", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# Razer DeathAdder V2 X HyperSpeed
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="009c", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Viper Mini SE (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="009e", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V2 Lite
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00a1", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Cobra
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00a3", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Viper V2 Pro (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00a5", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Viper V2 Pro (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00a6", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga V2 Pro (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00a7", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Naga V2 Pro (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00a8", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Basilisk V3 Pro (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00aa", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Basilisk V3 Pro (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00ab", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Cobra Pro (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00af", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Cobra Pro (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00b0", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V3
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00b2", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V3 Pro (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00b6", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V3 Pro (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00b7", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Viper V3 HyperSpeed
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00b8", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Basilisk V3 X HyperSpeed
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00b9", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V4 Pro (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00be", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V4 Pro (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00bf", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Viper V3 Pro (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00c0", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Viper V3 Pro (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00c1", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V3 Pro (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00c2", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V3 Pro (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00c3", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V3 HyperSpeed (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00c4", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer DeathAdder V3 HyperSpeed (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00c5", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Pro Click V2 Vertical Edition (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00c7", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Pro Click V2 Vertical Edition (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00c8", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Basilisk V3 35K
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00cb", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# Razer Basilisk V3 Pro 35K (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00cc", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Basilisk V3 Pro 35K (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00cd", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Pro Click V2 (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00d0", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Pro Click V2 (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00d1", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Basilisk Mobile (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00d3", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Basilisk V3 Pro 35K Phantom Green Edition (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00d6", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Basilisk V3 Pro 35K Phantom Green Edition (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00d7", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Cobra HyperSpeed
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00da", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Viper V3 Pro SE (Wired)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00de", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Razer Viper V3 Pro SE (Wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="00df", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+
+# Razer keyboards and keypads (untested; facts from OpenRazer): only the BlackWidow V4 Mini HyperSpeed's
+# interface 3 (holds only the media keys, issue #24) and the Tartarus V2's interface 2 (mouse/scroll-wheel collection
+# and 90-byte feature report, no typed keys, issue #347). PeriHub also reads each keyboard node's report descriptor and
+# does not open one that carries typed keys. The receiver (02ba) belongs to the V4 Mini alone. The other Razer
+# keyboards are left out on Linux for now: on most of them the interface OpenRazer sends to also carries typed keys.
+# Razer BlackWidow V4 Mini HyperSpeed
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="02b9", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# Razer BlackWidow V4 Mini HyperSpeed (wireless)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="02ba", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# Razer Tartarus V2
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="022b", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+
+# Glorious mice (experimental, untested; protocol from libratbag): only the ids that belong to
+# Glorious, not the generic SinoWealth ones, which other brands' devices share. No source names the
+# interface, so the whole mouse is opened, as for the ASUS mice above. Besides the configuration,
+# it carries the mouse's movements, clicks and the keys assigned to its own buttons, never what is
+# typed on a keyboard.
+# Glorious Model O/O-
+KERNEL=="hidraw*", ATTRS{idVendor}=="258a", ATTRS{idProduct}=="0036", TAG+="uaccess"
+# Glorious Model D
+KERNEL=="hidraw*", ATTRS{idVendor}=="258a", ATTRS{idProduct}=="0033", TAG+="uaccess"
+# Glorious Model O Eternal
+KERNEL=="hidraw*", ATTRS{idVendor}=="3794", ATTRS{idProduct}=="a000", TAG+="uaccess"
+
+# Wireless mice behind the SinoWealth receiver 258a:002f (read only, untested; facts from OpenMouse's recordings):
+# not opened on Linux. Its vendor collections (usage page ff00) are on interface 1, which also holds a keyboard
+# collection, several products share the id, and Linux has one hidraw node per interface: a rule that opened it could let
+# any program running as the user read what is typed. Windows only for now.
+
+# SinoWealth keyboards (258a:013b, an id several brands share; read only, untested; facts from hideck and T-Dagger
+# Lighting Control Panel): not opened on Linux. Their vendor collections (usage page ff00) are on interface 1, which also
+# holds a keyboard collection, and Linux has one hidraw node per interface: a rule that opened it would let any program
+# running as the user read what is typed. Windows only for now.
+
+# Logitech G213 Prodigy (experimental lighting, untested; facts from OpenRGB, g810-led, G213Colors and gdevd): not
+# opened on Linux. Its HID++ collection (usage page ff43) is on interface 1, which also holds two keyboard collections,
+# and Linux has one hidraw node per interface: a rule that opened it would let any program running as the user read
+# what is typed. Windows only for now.
+
+# Logitech G600 (experimental, untested; protocol from libratbag, interface from OpenRGB): interface 1,
+# which holds its profiles. It also carries the keys the mouse's own side buttons send, never what is
+# typed on a keyboard.
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c24a", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
+# Logitech HID++ 1.0 mice (experimental, untested; protocol from libratbag, interface from Solaar):
+# interface 1, with their HID++ registers and onboard memory. It may also carry the keys and macros
+# the mouse's own buttons send, never what is typed on a keyboard.
+# Logitech G9 (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c048", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Logitech G9x (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c066", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Logitech G9x (Call of Duty MW3 Edition) (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c249", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Logitech G500 (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c068", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Logitech G500s
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c24e", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Logitech G700 (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c06b", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Logitech G700s
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c07c", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
+# Logitech PRO K/DA (experimental, untested; Logitech's HID++ specifications and facts from g810-led, OpenRGB and
+# Solaar): not opened on Linux. Its HID++ collections (usage page ff43) are on interface 1, which also holds two keyboard
+# collections, and Linux has one hidraw node per interface: a rule that opened it would let any program running as the
+# user read what is typed. Windows only for now.
+
+# Roccat mice (read only, untested; protocol from libratbag): interface 0, the boot mouse interface,
+# where the kernel's own Roccat drivers find their configuration. Interface 1, with the keys the
+# mouse's buttons can send, stays closed.
+# Roccat Kone Pure (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1e7d", ATTRS{idProduct}=="2dbe", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1e7d", ATTRS{idProduct}=="2dc2", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Roccat Kone XTD (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1e7d", ATTRS{idProduct}=="2e22", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+# Roccat Kone EMP (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1e7d", ATTRS{idProduct}=="2e24", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"
+
+# Pulsar mice on their cable (experimental, untested; protocol from pulsar-mouse-linux): interface 3,
+# which holds their configuration. Interface 1, with the keys a button bound to a key or a macro types,
+# is never opened.
+# Pulsar Xlite Wired
+KERNEL=="hidraw*", ATTRS{idVendor}=="3710", ATTRS{idProduct}=="1401", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# Pulsar X2 Wired
+KERNEL=="hidraw*", ATTRS{idVendor}=="3710", ATTRS{idProduct}=="1402", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# Pulsar X2H Wired Medium
+KERNEL=="hidraw*", ATTRS{idVendor}=="3710", ATTRS{idProduct}=="1403", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# Pulsar X2A Medium Wired
+KERNEL=="hidraw*", ATTRS{idVendor}=="3710", ATTRS{idProduct}=="1404", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# Pulsar Xlite v4
+KERNEL=="hidraw*", ATTRS{idVendor}=="3710", ATTRS{idProduct}=="3401", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# Pulsar X3
+KERNEL=="hidraw*", ATTRS{idVendor}=="3710", ATTRS{idProduct}=="3409", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+# Pulsar X3 LHD
+KERNEL=="hidraw*", ATTRS{idVendor}=="3710", ATTRS{idProduct}=="3410", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+
+# Cooler Master mice, their lighting (experimental, untested; protocol from captures of Cooler Master's app):
+# interface 1, a vendor collection only. Interface 2, with the keys a button bound to a key types, is never opened.
+# Cooler Master MM530
+KERNEL=="hidraw*", ATTRS{idVendor}=="2516", ATTRS{idProduct}=="0065", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Cooler Master MM711
+KERNEL=="hidraw*", ATTRS{idVendor}=="2516", ATTRS{idProduct}=="0101", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Cooler Master MM720
+KERNEL=="hidraw*", ATTRS{idVendor}=="2516", ATTRS{idProduct}=="0141", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Cooler Master MM730
+KERNEL=="hidraw*", ATTRS{idVendor}=="2516", ATTRS{idProduct}=="0165", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
+# Corsair keyboards of the older protocol (experimental lighting, untested; facts from ckb-next and OpenRGB): the K55 RGB's
+# control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed.
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b3d", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
+# Corsair K70 RGB MK.2, a keyboard of the older protocol (read only, untested; facts from ckb-next and OpenRGB): its
+# control interface (1, usage page ffc2), which holds nothing else. Key presses arrive on interface 0, which stays closed.
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b49", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
+# Corsair mice of the older protocol (SCIMITAR RGB supported, HARPOON RGB read only; a USB recording of iCUE, facts
+# from ckb-next and OpenRGB): the whole mouse. They are asked on their control interface (1, usage page ffc2) and answer
+# on their first interface (0, report 0e), which carries only the mouse's movements and clicks, never what is typed on a
+# keyboard.
+# Corsair SCIMITAR RGB
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b1e", TAG+="uaccess"
+# Corsair HARPOON RGB
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b3c", TAG+="uaccess"
+
+# Pulsar CrazyLight and Lamzu Atlantis on their cable (experimental, untested; protocol from pulsar-mouse-linux
+# and lamzu-cfg): interface 1, which carries their configuration and the mouse's own input, never a keyboard's typing.
+# Pulsar X2 CrazyLight
+KERNEL=="hidraw*", ATTRS{idVendor}=="3710", ATTRS{idProduct}=="3414", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Pulsar X3 LHD CrazyLight
+KERNEL=="hidraw*", ATTRS{idVendor}=="3710", ATTRS{idProduct}=="3527", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# Lamzu Atlantis (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="3554", ATTRS{idProduct}=="f50f", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+
+# EVGA mice on their cable (lighting; facts from OpenRGB, untested): the X12's interface 1 (its LED collection) and
+# the X20's interface 2 (a vendor collection), which may also carry the keys their own buttons send, never a
+# keyboard's typing. The Z15 and Z20 keyboards are left out.
+# EVGA X12
+KERNEL=="hidraw*", ATTRS{idVendor}=="3842", ATTRS{idProduct}=="2422", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# EVGA X20 (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="3842", ATTRS{idProduct}=="2420", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+
+# EVision keyboards (read only, untested; facts from OpenRGB and OpenEVision): not opened on Linux. Their vendor
+# collection (usage page ff1c) is on interface 1, which also holds a keyboard collection, and Linux has one hidraw
+# node per interface: a rule that opened it would let any program running as the user read what is typed. Windows
+# only for now.
+
+# Mice on the YJX platform (MAMBASNAKE, Rajin, K-Snake, EWEADN…; read only, untested): only interface 2,
+# which holds the vendor configuration collection and nothing else.
+# YJX mouse (YJX receiver) (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="a8a5", ATTRS{idProduct}=="2255", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# YJX mouse (YJX, on its cable) (read only)
+KERNEL=="hidraw*", ATTRS{idVendor}=="a8a4", ATTRS{idProduct}=="2255", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+
+# Wraith W60 and Artery W669 keyboards (2e3c:c368, 2e3c:c365; their lighting is changed as an experimental feature): not opened on Linux. Their configuration collection can carry how far each key is pressed, so it will need a rule the user turns on. Windows only for now.
+
+# MCHOSE receiver 3837:100b (read only, untested; facts from recordings of another MCHOSE mouse): not opened on
+# Linux. Interface 2 holds its vendor collection (usage page ff01) and what looks like the firmware updater (ff0b),
+# and Linux has one hidraw node per interface: a rule that opened it would let any program running as the user reach both.
+# Windows only for now.
+
+# Attack Shark X11 (experimental, untested; facts from USB recordings and tests of attack-shark-x11-driver and
+# attack-shark-x11-windows): not opened on Linux. The collection with its settings also has the report that restarts the mouse
+# in its bootloader, even when it is only read, and Linux has one hidraw node per interface: a rule that opened it would let any
+# program running as the user do that. Windows only for now.

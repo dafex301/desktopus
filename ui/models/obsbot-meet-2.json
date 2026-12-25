@@ -1,0 +1,16 @@
+{
+  "id": "obsbot-meet-2",
+  "kind": "webcam",
+  "notes": "Body size from the maker. Lens, light and clip measured in the maker's photos.",
+  "size": {"width": 45, "height": 35, "depth": 22.2},
+  "corner": 3.4,
+  "lens": {"at": [0, 0], "radius": 12.8, "length": 5.2},
+  "light": {"at": [16.7, 13.3], "width": 2.6, "height": 1.3},
+  "mics": [[-16.9, -11.9], [16.9, -11.9]],
+  "clip": {"width": 34, "height": 11},
+  "finishes": {
+    "Space Gray": {"body": {"color": "#5c5e62", "metalness": 0.35, "roughness": 0.45}, "lens": "#1b1c1e", "ring": "#d3202c", "clip": "#17181a"},
+    "Cloud White": {"body": "#f1f1ef", "lens": "#1b1c1e", "ring": "#9a9ea5"},
+    "Aurora Green": {"body": "#bfe5da", "lens": "#1b1c1e", "ring": "#c9cdd2"}
+  }
+}

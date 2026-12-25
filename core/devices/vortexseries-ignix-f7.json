@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "vortexseries-ignix-f7",
+  "name": "Ignix F7",
+  "vendor": "VortexSeries",
+  "kind": "mouse",
+  "family": "beken-1d57",
+  "match": [
+    {
+      "vid": "1d57",
+      "pid": "fa60",
+      "model_byte": 13,
+      "connection": "2.4 GHz receiver"
+    }
+  ],
+  "support": {
+    "read_tested": true,
+    "write_tested": true,
+    "untried": ["mouse_buttons", "power", "stage_colors"]
+  },
+  "mouse_buttons": [
+    {"slot": 0, "place": "left"},
+    {"slot": 1, "place": "right"},
+    {"slot": 2, "place": "wheel"},
+    {"slot": 3, "place": "top"},
+    {"slot": 4, "place": "side_back"},
+    {"slot": 5, "place": "side_front"},
+    {"slot": 16, "place": "wheel_down"},
+    {"slot": 17, "place": "wheel_up"}
+  ],
+  "model3d": "vortexseries-ignix-f7",
+  "notes": "The original F7, not the V2 or Pro.",
+  "credits": [
+    "HarukaYamamoto0/attack-shark-x11-driver",
+    "omarbhl/attack-shark-x11-windows",
+    "OpenMouse-Project/mouse-protocol"
+  ]
+}

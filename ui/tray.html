@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desktopus</title>
+<link rel="stylesheet" href="tray.css">
+<script type="module" src="tray.js"></script>
+</head>
+<body>
+<main id="panel" aria-label="Devices" tabindex="-1">
+  <div id="tiles" role="group" aria-label="Devices"></div>
+  <section id="device" hidden>
+    <div class="title"><h1 id="name"></h1><span id="about"></span></div>
+    <div id="settings" class="items"></div>
+  </section>
+  <p id="empty" hidden></p>
+  <button id="all">Open Desktopus</button>
+  <p id="toast" role="status"></p>
+</main>
+</body>
+</html>

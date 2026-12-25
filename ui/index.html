@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desktopus</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pages/hid.css">
+<link rel="stylesheet" href="pages/media.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main id="home">
+  <header>
+    <h1>Devices</h1>
+    <p id="count" role="status">Looking for devices…</p>
+    <div class="tools" id="tools"></div>
+  </header>
+  <div id="grid"></div>
+</main>
+<section id="screen" hidden aria-label="Device">
+  <img id="still" alt="" hidden>
+  <div class="left ui">
+    <button id="back" class="round wide"></button>
+    <div class="tools" id="steps"></div>
+    <div class="title"><h2 id="name"></h2><p id="status"></p></div>
+    <div id="marks"></div>
+    <div id="bar"></div>
+  </div>
+  <div class="panel ui">
+    <div id="tabs" role="group" aria-label="Settings"></div>
+    <div id="notice" role="status" hidden></div>
+    <div id="items" class="items"></div>
+    <div id="foot"></div>
+  </div>
+</section>
+<dialog id="settings" class="panel" aria-label="Settings"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

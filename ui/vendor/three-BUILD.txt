@@ -1,0 +1,10 @@
+three.js in this folder is three.js 0.188.0 (MIT, see three-LICENSE.txt), cut down with esbuild 0.28.2
+to the parts Desktopus uses. To build it again, save the lines below as entry.js, install three and esbuild, and run:
+npx esbuild entry.js --bundle --minify --format=esm --legal-comments=inline --outfile=three.js
+
+export {
+  AdditiveBlending, BackSide, Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry,
+  CylinderGeometry, DirectionalLight, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
+  NeutralToneMapping, PCFShadowMap, PMREMGenerator, Path, PerspectiveCamera, PlaneGeometry, Raycaster, RepeatWrapping, SRGBColorSpace,
+  Scene, ShadowMaterial, Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3, WebGLRenderer,
+} from "three";

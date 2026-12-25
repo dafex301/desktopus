@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "gamesir-cyclone-2",
+  "name": "Cyclone 2",
+  "vendor": "GameSir",
+  "kind": "controller",
+  "family": "gamesir-cyclone-2",
+  "match": [
+    {
+      "vid": "3537",
+      "pid": "1053"
+    },
+    {
+      "vid": "3537",
+      "pid": "101d"
+    },
+    {
+      "vid": "3537",
+      "pid": "100b"
+    },
+    {
+      "vid": "3537",
+      "pid": "102a"
+    }
+  ],
+  "support": {
+    "read_tested": false,
+    "write_tested": false
+  },
+  "controller": {
+    "sticks": "offset",
+    "labels": "xbox"
+  },
+  "notes": "Works on the cable and on its receiver. While Desktopus changes a profile that is not in use, the controller switches to it for a moment and then back.",
+  "credits": [
+    "iitzrohan/ucon",
+    "broroeror/deadband"
+  ]
+}

@@ -1,0 +1,220 @@
+//! The one entry point used by both the app and the command line.
+use crate::definition::{Definition, Family};
+use crate::families::{beken, bitdo, gamesir, perihub, via};
+use crate::hid::{Bus, Interface};
+use crate::model::{Battery, Change, DeviceState};
+use crate::scan::{self, Found};
+use crate::store::{Backup, Store};
+use crate::Result;
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+pub struct Engine {
+    bus: Box<dyn Bus + Send + Sync>,
+    pub store: Store,
+    /// The interface sends every small change at once. One backup covers all of them for so long.
+    pub backup_every: Duration,
+    /// Device and name, because other mice can share a receiver -> its last backup in this run.
+    saved: Mutex<HashMap<(String, String), Instant>>,
+}
+
+const OTHER: &str = "Another device is connected here now";
+
+struct Target {
+    found: Found,
+    list: Vec<Interface>,
+    def: Option<Definition>,
+}
+
+impl Engine {
+    pub fn new(bus: Box<dyn Bus + Send + Sync>, store: Store) -> Self {
+        Engine { bus, store, backup_every: Duration::from_secs(600), saved: Mutex::default() }
+    }
+
+    pub fn scan(&self) -> Result<Vec<Found>> {
+        scan::scan(&*self.bus, &self.store.definitions().0)
+    }
+
+    /// Battery levels that devices announce by themselves. Sends nothing.
+    pub fn batteries(&self) -> Vec<(String, Battery)> {
+        let defs = self.store.definitions().0;
+        let Ok(groups) = scan::groups(&*self.bus) else { return vec![] };
+        let mice = groups.iter().filter(|(_, list)| beken::is_family(list));
+        mice.filter_map(|(key, list)| {
+            let f = scan::identify(&*self.bus, &defs, key, list);
+            Some((f.name, f.battery?))
+        })
+        .chain(self.bus.bluetooth_batteries().into_iter().map(|(name, percent)| (name, Battery { percent, charging: false })))
+        .collect()
+    }
+
+    pub fn definition(&self, id: &str) -> Option<Definition> {
+        self.store.definitions().0.into_iter().find(|d| d.id == id).or_else(|| perihub::definition(id))
+    }
+
+    /// Identifies the device again on every call, because another mouse may
+    /// have connected to the same receiver since the last scan.
+    fn target(&self, key: &str) -> Result<Target> {
+        let list = scan::groups(&*self.bus)?.remove(key).ok_or("The device is no longer connected")?;
+        let defs = self.store.definitions().0;
+        let found = scan::identify(&*self.bus, &defs, key, &list);
+        let def = defs.into_iter().find(|d| Some(&d.id) == found.definition.as_ref()).or_else(|| {
+            let mut d = perihub::definition(found.definition.as_deref()?)?;
+            // What is behind a receiver is known only now.
+            d.name = found.name.clone();
+            d.support.write_tested = found.write_tested;
+            Some(d)
+        });
+        Ok(Target { found, list, def })
+    }
+
+    fn read_target(&self, t: &Target) -> Result<DeviceState> {
+        let mut state = match (&t.def, t.found.status) {
+            (_, scan::Status::Asleep) => return Err(t.found.hint.clone()),
+            (Some(d), scan::Status::Ready) if d.family == Family::Via => {
+                let k = d.keyboard.as_ref().ok_or("This keyboard has no layout")?;
+                via::read(&mut *via::open(&*self.bus, &t.list)?, k)?
+            }
+            (Some(d), scan::Status::Ready) if bitdo::model(d.family).is_some() => {
+                let m = bitdo::model(d.family).ok_or("unknown model")?;
+                bitdo::read(&mut *bitdo::open(&*self.bus, &t.list)?, m)?
+            }
+            (Some(d), scan::Status::Ready) if d.family == Family::Gamesir => {
+                gamesir::read(&mut gamesir::open(&*self.bus, &t.list)?)?
+            }
+            (Some(d), scan::Status::Ready | scan::Status::ReadOnly) if d.family == Family::Perihub => {
+                perihub::read(&*self.bus, &t.list, self.store.home())?
+            }
+            (_, scan::Status::Ready | scan::Status::ReadOnly) => beken::read(&mut *beken::open(&*self.bus, &t.list)?)?,
+            _ => return Err("Desktopus cannot read this device yet".into()),
+        };
+        state.battery = t.found.battery.clone().or(state.battery);
+        Ok(state)
+    }
+
+    pub fn read(&self, key: &str) -> Result<DeviceState> {
+        self.read_target(&self.target(key)?)
+    }
+
+    pub fn active_profile(&self, key: &str) -> Result<Option<usize>> {
+        let t = self.target(key)?;
+        match (&t.def, t.found.status) {
+            (Some(d), scan::Status::Ready) if d.family == Family::Gamesir => {
+                gamesir::active(&mut gamesir::open(&*self.bus, &t.list)?)
+            }
+            (Some(d), scan::Status::Ready) if bitdo::model(d.family).is_some() => {
+                let m = bitdo::model(d.family).ok_or("unknown model")?;
+                bitdo::active(&mut *bitdo::open(&*self.bus, &t.list)?, m)
+            }
+            _ => Err("This device has no profiles".into()),
+        }
+    }
+
+    /// `expected`: the definition the caller believes to be there. Another mouse can take
+    /// over the same receiver, and its settings must not get what was meant for the first one.
+    fn writable(&self, key: &str, expected: Option<&str>, accept_untested: bool) -> Result<(Target, Definition)> {
+        let t = self.target(key)?;
+        let def = match (&t.def, t.found.status) {
+            (_, scan::Status::Asleep) => return Err(t.found.hint.clone()),
+            (Some(d), scan::Status::Ready) => d.clone(),
+            _ if expected.is_some() && t.found.definition.as_deref() != expected => return Err(OTHER.into()),
+            _ => return Err("Desktopus does not change settings on this device".into()),
+        };
+        if expected.is_some_and(|id| id != def.id) {
+            return Err(OTHER.into());
+        }
+        if !def.support.write_tested && !accept_untested {
+            return Err("Nobody has tested changing this device yet. Allow untested changes first.".into());
+        }
+        Ok((t, def))
+    }
+
+    fn check_untried(def: &Definition, now: &DeviceState, changes: &[Change], accept_untested: bool) -> Result<()> {
+        let touched = changes.iter().flat_map(|c| c.features(now));
+        if !accept_untested && touched.into_iter().any(|f| def.support.untried.contains(&f)) {
+            return Err("Nobody has tested this setting on this device yet. Allow untested changes first.".into());
+        }
+        Ok(())
+    }
+
+    fn keep(&self, key: &str, name: &str, state: &DeviceState, auto: bool) -> Result<Backup> {
+        let backup = self.store.save_backup(key, name, state, auto)?;
+        self.saved.lock().unwrap_or_else(|e| e.into_inner()).insert((key.into(), name.into()), Instant::now());
+        Ok(backup)
+    }
+
+    pub fn apply(&self, key: &str, changes: &[Change], accept_untested: bool) -> Result<DeviceState> {
+        self.apply_to(key, None, changes, accept_untested)
+    }
+
+    /// Saves a backup unless there is a recent one, sends the changes, and returns what the device now holds.
+    pub fn apply_to(&self, key: &str, expected: Option<&str>, changes: &[Change], accept_untested: bool) -> Result<DeviceState> {
+        if changes.is_empty() {
+            return Err("There is nothing to change".into());
+        }
+        let (t, def) = self.writable(key, expected, accept_untested)?;
+        let now = self.read_target(&t)?;
+        Self::check_untried(&def, &now, changes, accept_untested)?;
+        if def.family == Family::Perihub {
+            perihub::check(&*self.bus, &t.list, self.store.home(), changes, accept_untested)?;
+        }
+        let last = self.saved.lock().unwrap_or_else(|e| e.into_inner()).get(&(key.into(), def.name.clone())).copied();
+        if last.is_none_or(|at| at.elapsed() >= self.backup_every) {
+            self.keep(key, &def.name, &now, true)?;
+        }
+        if def.family == Family::Perihub {
+            perihub::apply(&*self.bus, &t.list, self.store.home(), changes, accept_untested)?;
+        } else if def.family == Family::Via {
+            let k = def.keyboard.as_ref().ok_or("This keyboard has no layout")?;
+            via::apply(&mut *via::open(&*self.bus, &t.list)?, k, changes)?;
+        } else if let Some(m) = bitdo::model(def.family) {
+            bitdo::apply(&mut *bitdo::open(&*self.bus, &t.list)?, m, changes)?;
+        } else if def.family == Family::Gamesir {
+            gamesir::apply(&mut gamesir::open(&*self.bus, &t.list)?, changes)?;
+        } else {
+            beken::apply(&mut *beken::open(&*self.bus, &t.list)?, changes)?;
+        }
+        self.read_target(&t)
+    }
+
+    pub fn backup(&self, key: &str) -> Result<Backup> {
+        let t = self.target(key)?;
+        self.keep(key, &t.found.name, &self.read_target(&t)?, false)
+    }
+
+    pub fn restore(&self, key: &str, file: &str, accept_untested: bool) -> Result<DeviceState> {
+        self.restore_to(key, None, file, accept_untested)
+    }
+
+    pub fn restore_to(&self, key: &str, expected: Option<&str>, file: &str, accept_untested: bool) -> Result<DeviceState> {
+        let backup = self.store.backups(key).into_iter().find(|b| b.file == file).ok_or("Backup not found")?;
+        let (t, def) = self.writable(key, expected, accept_untested)?;
+        if backup.name != def.name {
+            return Err(format!("This backup belongs to {}", backup.name));
+        }
+        let now = self.read_target(&t)?;
+        if def.family == Family::Perihub {
+            perihub::check(&*self.bus, &t.list, self.store.home(), &[], accept_untested)?;
+        }
+        self.keep(key, &def.name, &now, true)?;
+        if def.family == Family::Perihub {
+            perihub::restore(&*self.bus, &t.list, self.store.home(), &backup.state, accept_untested)?;
+        } else if def.family == Family::Via {
+            let k = def.keyboard.as_ref().ok_or("This keyboard has no layout")?;
+            via::restore(&mut *via::open(&*self.bus, &t.list)?, k, &backup.state)?;
+        } else if let Some(m) = bitdo::model(def.family) {
+            bitdo::restore(&mut *bitdo::open(&*self.bus, &t.list)?, m, &backup.state)?;
+        } else if def.family == Family::Gamesir {
+            gamesir::restore(&mut gamesir::open(&*self.bus, &t.list)?, &backup.state)?;
+        } else {
+            beken::restore(&mut *beken::open(&*self.bus, &t.list)?, &backup.state)?;
+        }
+        self.read_target(&t)
+    }
+
+    pub fn report(&self, key: &str) -> Result<serde_json::Value> {
+        let t = self.target(key)?;
+        Ok(scan::report(&t.found, &t.list))
+    }
+}

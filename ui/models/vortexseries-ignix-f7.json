@@ -1,0 +1,17 @@
+{
+  "id": "vortexseries-ignix-f7",
+  "kind": "mouse",
+  "notes": "After the maker's photos and the sizes in its manual.",
+  "size": {"length": 126, "width": 62.8, "height": 39.2},
+  "outline": [[0.6, 9], [2, 15.5], [5, 20.6], [9.5, 25], [16, 28.6], [26, 30.2], [38, 30], [52, 30], [66, 30.7], [80, 31.4], [92, 31.4], [104, 29.4], [113, 25.2], [120, 18.5], [124, 11]],
+  "profile": [[0, 16], [8, 19.6], [22, 26.4], [36, 33], [48, 37], [60, 39.2], [70, 39], [84, 36.4], [98, 31], [112, 23], [121, 14.5], [126, 9]],
+  "waist": [[0, 13.5], [14, 12], [40, 11], [90, 9.5], [126, 7]],
+  "buttons": {"length": 52.7, "bend": 7, "sides": [[0, 11.2], [9, 12.2], [18, 14.2], [30, 18.2], [40, 22], [46, 26], [52, 33], [60, 40]]},
+  "spine": 9.6,
+  "wheel": {"at": 23.5, "radius": 11.6, "height": 21.6, "width": 7.4},
+  "side_front": {"at": 47.8, "height": 17.9, "length": 19.2, "width": 6.1, "tilt": 13.75},
+  "side_back": {"at": 69, "height": 21.1, "length": 20.4, "width": 6.1, "tilt": 5.16},
+  "dpi": {"on": "underside", "at": 62, "across": 15.5, "width": 4.6, "length": 7.6},
+  "light": {"at": 6.6, "width": 3.3, "length": 0.9},
+  "underside": {"front_foot": 29, "back_foot": 88, "sensor": 62, "receiver": 98}
+}

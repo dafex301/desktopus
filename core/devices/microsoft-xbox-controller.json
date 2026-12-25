@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "id": "microsoft-xbox-controller",
+  "name": "Xbox Controller",
+  "vendor": "Microsoft",
+  "kind": "controller",
+  "family": "detect-only",
+  "match": [
+    {
+      "vid": "045e",
+      "pid": "02d1",
+      "connection": "USB"
+    },
+    {
+      "vid": "045e",
+      "pid": "02dd",
+      "connection": "USB"
+    },
+    {
+      "vid": "045e",
+      "pid": "02ea",
+      "connection": "USB"
+    },
+    {
+      "vid": "045e",
+      "pid": "0b12",
+      "connection": "USB"
+    },
+    {
+      "vid": "045e",
+      "pid": "0b13"
+    },
+    {
+      "vid": "045e",
+      "pid": "02e0"
+    },
+    {
+      "vid": "045e",
+      "pid": "02fd"
+    },
+    {
+      "vid": "045e",
+      "pid": "0b20"
+    }
+  ],
+  "support": {
+    "read_tested": false,
+    "write_tested": false
+  },
+  "controller": {
+    "sticks": "offset",
+    "labels": "xbox"
+  },
+  "notes": "",
+  "credits": []
+}

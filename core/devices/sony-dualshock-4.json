@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "id": "sony-dualshock-4",
+  "name": "DualShock 4",
+  "vendor": "Sony",
+  "kind": "controller",
+  "family": "detect-only",
+  "match": [
+    {
+      "vid": "054c",
+      "pid": "05c4",
+      "connection": "USB"
+    },
+    {
+      "vid": "054c",
+      "pid": "09cc",
+      "connection": "USB"
+    },
+    {
+      "vid": "054c",
+      "pid": "0ba0",
+      "connection": "2.4 GHz receiver"
+    }
+  ],
+  "support": {
+    "read_tested": false,
+    "write_tested": false
+  },
+  "controller": {
+    "sticks": "symmetric",
+    "labels": "playstation"
+  },
+  "notes": "",
+  "credits": [
+    "iitzrohan/ucon"
+  ]
+}
