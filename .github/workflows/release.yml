@@ -20,7 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - name: The tag must be the version of the app
-        run: grep -q "^version = \"${TAG#v}\"$" Cargo.toml && grep -q "\"version\": \"${TAG#v}\"" app/tauri.conf.json
+        run: |
+          grep -q "^version = \"${TAG#v}\"$" Cargo.toml
+          grep -q "\"version\": \"${TAG#v}\"" app/tauri.conf.json
       - run: cargo build --release --locked -p desktopus-app --features custom-protocol
       - name: Collect the files
         run: |

@@ -31,20 +31,26 @@ h1 { font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1.2
 .battery { position: absolute; right: 22px; bottom: 20px; padding: 5px 12px; border-radius: 15px; background: var(--panel); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .battery.low { background: #ff9e6b; color: #1d2126; }
 .away canvas, .away img { opacity: .4; filter: grayscale(1); }
-.add { min-height: 370px; max-height: 370px; overflow: auto; padding: 20px; border: 2px dashed var(--line); border-radius: 28px; }
-.add h2 { font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
-.add p { margin-top: 8px; color: var(--text-muted); }
-.found-list { display: grid; gap: 10px; margin-top: 14px; }
-.found { display: grid; grid-template-columns: 24px 1fr 24px; gap: 14px; align-items: center; min-height: 60px; padding: 8px 16px; border-radius: 18px; background: var(--tint); color: var(--text); line-height: 1.25; }
-.found i { width: 24px; height: 24px; background: currentColor; mask: var(--icon) center / contain no-repeat; }
-.found > span { min-width: 0; }
-.found b { display: block; font-weight: 600; overflow-wrap: anywhere; }
-.found span span { font-size: 14px; color: var(--text-muted); }
+.card > i { position: absolute; display: grid; place-items: center; border-radius: 50%; background: var(--panel); transition: scale .2s; }
+.card:hover > i { scale: 1.08; }
+.plus > i { left: 50%; top: calc(50% - 40px); width: 88px; height: 88px; margin: -44px; }
+.plus > i svg { width: 34px; height: 34px; }
+#add { width: min(820px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 24px; border: 0; color: var(--text); }
+#add .none { padding: 40px 0; text-align: center; color: var(--text-muted); }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+.picks .card, .picks .card.wide { grid-column: auto; height: 220px; border-radius: 22px; }
+.picks .card canvas, .picks .card img { height: calc(100% - 30px); }
+.picks .card b { left: 16px; right: 16px; bottom: 34px; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picks .card .sub { left: 16px; right: 16px; bottom: 14px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.picks .battery { display: none; }
+.picks .card > i { right: 12px; top: 12px; width: 36px; height: 36px; }
+.picks .card > i svg { width: 18px; height: 18px; }
+#add footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; color: var(--text-muted); font-size: 15px; }
+#add footer .option { flex: none; padding: 0 18px; color: var(--text); }
 .empty { grid-column: 1 / -1; display: grid; justify-items: center; gap: 16px; padding: 12vh 20px; text-align: center; }
 .empty h2 { font-size: 44px; font-weight: 600; letter-spacing: -.04em; line-height: 1.1; }
 .empty p { max-width: 46ch; color: var(--text-muted); }
 .empty .option { padding: 0 22px; }
-.empty .found-list { width: min(420px, 100%); text-align: left; }
 
 /* The device screen */
 #screen { position: fixed; inset: 0; background: var(--tint); color: var(--text); overflow: hidden; }
@@ -143,10 +149,10 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 26px; height:
 .fold > .items { padding-top: 10px; }
 
 #settings { width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 24px; border: 0; color: var(--text); }
-#settings::backdrop { background: rgb(0 0 0 / .35); }
-#settings header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-#settings h2 { font-size: 24px; font-weight: 600; letter-spacing: -.03em; }
-#settings .round { background: var(--surface); }
+dialog::backdrop { background: rgb(0 0 0 / .35); }
+dialog header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+dialog h2 { font-size: 24px; font-weight: 600; letter-spacing: -.03em; }
+dialog .round { background: var(--surface); }
 
 #toast { position: fixed; left: 50%; bottom: 24px; translate: -50% 100px; display: flex; align-items: center; gap: 18px; min-height: 56px; max-width: min(640px, calc(100vw - 32px)); padding: 10px 26px; border-radius: 28px; background: light-dark(#1d2126, #f4f5f7); color: light-dark(#fff, #14161a); font-size: 15px; font-weight: 600; opacity: 0; visibility: hidden; transition: translate .25s, opacity .25s, visibility .25s; z-index: 5; }
 #toast.on { translate: -50% 0; opacity: 1; visibility: visible; }

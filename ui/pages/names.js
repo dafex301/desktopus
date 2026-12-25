@@ -4,7 +4,7 @@ export function names(name) {
   const m = /^(.+?) \((?:\d+- ?)?(.+)\)$/.exec(name);
   if (!m) return { title: name, detail: "" };
   // Sound over a screen cable: here the first part is the screen, the second only the graphics card.
-  if (/nvidia|amd high def|display audio|graphics/i.test(m[2])) return { title: m[1].replace(/^\d+ ?- /, ""), detail: "Screen cable" };
+  if (/nvidia|amd high def|display audio|graphics/i.test(m[2])) return { title: m[1].replace(/^\d+ ?- /, ""), detail: "Monitor speakers" };
   return { title: m[2], detail: m[1] };
 }
 

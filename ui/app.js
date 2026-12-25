@@ -48,11 +48,11 @@ function refresh() {
   })());
 }
 
-function card(d) {
+function card(onclick, extra) {
   const canvas = el("canvas", { ariaHidden: "true" });
   const picture = el("img", { alt: "", src: "" });
-  const node = el("button", { class: "card", onclick: () => show(node.device, node) }, picture, canvas,
-    el("b", {}), el("span", { class: "sub" }), el("span", { class: "battery" }));
+  const node = el("button", { class: "card", onclick: () => onclick(node.device, node) }, picture, canvas,
+    el("b", {}), el("span", { class: "sub" }), el("span", { class: "battery" }), extra);
   node.onpointermove = (e) => {
     if (e.pointerType === "touch" || open || !node.device.connected) return;
     const r = node.getBoundingClientRect();
@@ -87,28 +87,42 @@ function drawGrid() {
   const away = list.filter((d) => !d.connected).length;
   $("count").textContent = list.length ? `${list.length - away} connected${away ? `, ${away} not connected` : ""}` : "";
   for (const [id, n] of nodes) if (!list.some((d) => d.id === id)) { n.remove(); nodes.delete(id); }
-  for (const d of list) if (!nodes.has(d.id)) nodes.set(d.id, card(d));
+  for (const d of list) if (!nodes.has(d.id)) nodes.set(d.id, card(show));
   const order = list.map((d) => nodes.get(d.id));
-  if (list.length) $("grid").replaceChildren(...order, addCard());
+  if (list.length) $("grid").replaceChildren(...order, addCard);
   else $("grid").replaceChildren(empty());
+  const more = desk.others.length;
+  addCard.querySelector(".sub").textContent = more ? `${more} more found` : "Plug in or pair one";
   list.forEach((d, i) => fillCard(order[i], d));
 }
 
-const found = (d) => {
-  const b = el("button", { class: "found", ariaLabel: `Add ${d.name}`, onclick: async () => { await desk.show(d, true); drawGrid(); } },
-    el("i", {}), el("span", {}, el("b", {}, d.name), el("span", {}, d.connected ? d.connection || "Found on this computer" : "Not connected")), icon("plus"));
-  b.firstChild.style.setProperty("--icon", `url(assets/icons/${d.kind}.svg)`);
-  wear(b, deviceTheme(desk.color(d), isDark()));
-  return b;
-};
-function addCard() {
-  const others = desk.others;
-  return el("div", { class: "add" }, el("h2", {}, "Add device"),
-    others.length ? [el("p", {}, "Found on this computer"), el("div", { class: "found-list" }, others.map(found))]
-      : el("p", {}, "Plug in or pair a device, then look again."));
-}
+const addCard = el("button", { class: "card plus", onclick: () => addDevice() }, el("i", {}, icon("plus")), el("b", {}, "Add device"), el("span", { class: "sub" }));
 const empty = () => el("div", { class: "empty" }, el("h2", {}, "Connect your first device"), el("p", {}, "Plug in a mouse, keyboard, controller, camera or microphone, or pair it over Bluetooth."),
-  el("button", { class: "option primary", onclick: refresh }, "Look again"), el("div", { class: "found-list" }, desk.others.slice(0, 3).map(found)));
+  el("div", { class: "options" }, el("button", { class: "option primary", onclick: refresh }, "Look again"), desk.others.length ? el("button", { class: "option", onclick: () => addDevice() }, "Show what was found") : null));
+
+// What was found but is not on the grid, behind the card with the plus.
+const picks = el("div", { class: "picks" });
+const noPicks = el("p", { class: "none" });
+$("add").append(el("header", {}, el("h2", {}, "Add device"), round("close", "Close", () => $("add").close())), noPicks, picks,
+  el("footer", {}, el("p", {}, "Not here? Plug it in, wake it up or pair it over Bluetooth."), el("button", { class: "option", onclick: async () => { await refresh(); drawPicks(); } }, "Look again")));
+$("add").onclick = (e) => { if (e.target === $("add")) $("add").close(); };
+function drawPicks() {
+  const list = desk.others;
+  noPicks.hidden = !!list.length;
+  noPicks.textContent = "Everything that was found is already on your desk.";
+  const add = async (d) => {
+    await desk.show(d, true);
+    drawGrid();
+    if (desk.others.length) { drawPicks(); picks.firstChild?.focus(); } else $("add").close();
+  };
+  picks.replaceChildren(...list.map((d) => {
+    const node = card(add, el("i", {}, icon("plus")));
+    node.setAttribute("aria-label", `Add ${d.name}`);
+    return node;
+  }));
+  list.forEach((d, i) => fillCard(picks.children[i], d));
+}
+function addDevice() { $("add").showModal(); drawPicks(); }
 
 let sizing;
 new ResizeObserver(() => { clearTimeout(sizing); sizing = setTimeout(() => { if (!open) for (const n of nodes.values()) fillCard(n, n.device); }, 150); }).observe($("grid"));
@@ -339,7 +353,7 @@ const step = (by) => { const list = desk.shown; const at = list.findIndex((d) =>
 $("back").append(icon("back"), "All devices");
 $("back").onclick = close;
 $("steps").append(round("back", "Previous device", () => step(-1)), round("next", "Next device", () => step(1)), themeButton());
-addEventListener("keydown", (e) => { if (e.key === "Escape" && open && !$("settings").open && !e.defaultPrevented) close(); });
+addEventListener("keydown", (e) => { if (e.key === "Escape" && open && !$("settings").open && !$("add").open && !e.defaultPrevented) close(); });
 
 // ---- settings of the app ----
 const userModels = () => JSON.parse(localStorage.getItem("models:user") ?? "{}");
@@ -386,7 +400,7 @@ onTheme((dark) => {
   invoke("window_theme", { theme: mode() }).catch(() => {});
   wear(document.body, appTheme(dark));
   for (const n of nodes.values()) wear(n, deviceTheme(desk.color(n.device), dark));
-  if (nodes.size) $("grid").querySelector(".add")?.replaceWith(addCard());
+  if ($("add").open) for (const n of picks.children) wear(n, deviceTheme(desk.color(n.device), dark));
   if (open) { wear($("screen"), deviceTheme(desk.color(open.device), dark)); drawScreen(); }
 });
 
