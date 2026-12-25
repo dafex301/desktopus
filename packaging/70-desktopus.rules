@@ -1,5 +1,14 @@
-# Lets the logged-in user talk to these devices. Copy to /etc/udev/rules.d, then replug them.
-KERNEL=="hidraw*", ATTRS{idVendor}=="1d57", TAG+="uaccess"
-KERNEL=="hidraw*", ATTRS{idVendor}=="2dc8", TAG+="uaccess"
-KERNEL=="hidraw*", ATTRS{idVendor}=="320f", TAG+="uaccess"
-KERNEL=="hidraw*", ATTRS{idVendor}=="3537", TAG+="uaccess"
+# Lets the logged-in user set up these devices. The packages install it; by hand, copy it to /etc/udev/rules.d and replug them.
+# Only the interface with the settings is opened on mice and keyboards. The others carry what is typed, and any program
+# could then read it. Interface numbers: see "interfaces" in `desktopus report <vid:pid>`.
+KERNEL=="hidraw*", SUBSYSTEMS=="usb", ENV{ID_USB_INTERFACE_NUM}=="", IMPORT{builtin}="usb_id"
+
+# Ignix F7 and other mice on this chip
+KERNEL=="hidraw*", ATTRS{idVendor}=="1d57", ATTRS{idProduct}=="fa60", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+# Rainy 75
+KERNEL=="hidraw*", ATTRS{idVendor}=="320f", ATTRS{idProduct}=="5088", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="320f", ATTRS{idProduct}=="5055", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
+# 8BitDo Ultimate 2, which has nothing to type on
+KERNEL=="hidraw*", ATTRS{idVendor}=="2dc8", ATTRS{idProduct}=="310b|3109|6013|6012", TAG+="uaccess"
+# GameSir Cyclone 2
+KERNEL=="hidraw*", ATTRS{idVendor}=="3537", ATTRS{idProduct}=="1053|101d|100b|102a", TAG+="uaccess"

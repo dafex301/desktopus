@@ -1,4 +1,4 @@
-# Builds the downloads for Windows and macOS. A tag such as v0.1.0 also makes a release, which stays a draft until
+# Builds the downloads for Windows, macOS and Linux. A tag such as v0.1.0 also makes a release, which stays a draft until
 # someone has tried it. Started by hand, it only builds, and the files are at the bottom of the run's page.
 name: release
 on:
@@ -12,7 +12,8 @@ jobs:
   build:
     strategy:
       matrix:
-        os: [windows-latest, macos-latest]
+        # The oldest Ubuntu here, because an app built on it also runs on newer systems.
+        os: [windows-latest, macos-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     env:
       TAG: ${{ github.ref_name }}
@@ -47,6 +48,16 @@ jobs:
           cd ..
           cp target/universal-apple-darwin/release/bundle/dmg/*.dmg out/Desktopus.dmg
           node tools/notices.mjs aarch64-apple-darwin > out/THIRD-PARTY-NOTICES-macOS.txt
+      - name: Build for Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y libudev-dev libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev
+          cd app
+          npx --yes @tauri-apps/cli@2.13.1 build --bundles deb,rpm -- --locked
+          cd ..
+          cp target/release/bundle/deb/*.deb out/Desktopus.deb
+          cp target/release/bundle/rpm/*.rpm out/Desktopus.rpm
+          node tools/notices.mjs x86_64-unknown-linux-gnu > out/THIRD-PARTY-NOTICES-Linux.txt
       - name: The Mac app must open
         if: runner.os == 'macOS'
         run: |
@@ -66,10 +77,30 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: runner.os == 'macOS'
         with: { name: mac-screen, path: "${{ runner.temp }}/seen" }
+  # On a fresh system, so that a library the package forgets to ask for is noticed.
+  linux:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: files-Linux }
+      - run: |
+          sudo apt-get update && sudo apt-get install -y ./Desktopus.deb xvfb imagemagick dbus-x11
+          dpkg -I Desktopus.deb; dpkg -L desktopus
+          udevadm verify /usr/lib/udev/rules.d/7?-desktopus*.rules
+          mkdir seen
+          export DESKTOPUS_HOME="$PWD/home" LIBGL_ALWAYS_SOFTWARE=1
+          xvfb-run -s "-screen 0 1280x900x24" dbus-run-session bash -c '
+            Desktopus > seen/output.txt 2>&1 & app=$!
+            sleep 20; import -window root seen/screen.png; kill $app'
+          cat seen/output.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: linux-screen, path: seen }
   # Runs nothing from the packages. It signs a statement that these files were built here from this source.
   draft:
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [build, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -82,7 +113,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: files-*, path: out, merge-multiple: true }
-      - run: cd out && sha256sum Desktopus.exe Desktopus.dmg > SHA256SUMS.txt
+      - run: cd out && sha256sum Desktopus.* > SHA256SUMS.txt
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with: { subject-checksums: out/SHA256SUMS.txt }
       - run: gh release create "$TAG" out/* --draft --verify-tag --title "Desktopus ${TAG#v}" --notes "Not tried yet."

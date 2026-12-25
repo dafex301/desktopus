@@ -38,3 +38,18 @@ test("workflows name their actions by exact commit and never give a pull request
     assert.match(text, /^permissions:\r?\n  contents: read\r?$/m, `${f} must start with read access only`);
   }
 });
+
+test("the Linux rules open every device we have a file for, and never what is typed", () => {
+  const rules = read("packaging/70-desktopus.rules").split(/\r?\n/).filter((l) => l.includes("uaccess"));
+  const parts = rules.map((l) => ({ vid: l.match(/idVendor}=="(\w{4})"/)?.[1], pids: l.match(/idProduct}=="([\w|]+)"/)?.[1].split("|") ?? [], one: /INTERFACE_NUM}=="\d\d"/.test(l) }));
+  for (const r of parts) assert.ok(r.vid && r.pids.length, "a rule must name the maker and the product");
+  for (const f of files.filter((f) => /^core\/devices\/.*\.json$/.test(f))) {
+    const d = JSON.parse(read(f));
+    if (d.family === "detect-only") continue;
+    for (const { vid, pid } of d.match) {
+      const own = parts.filter((r) => r.vid === vid && r.pids.includes(pid));
+      assert.ok(own.length, `${f}: ${vid}:${pid} has no rule`);
+      if (d.kind !== "controller") assert.ok(own.every((r) => r.one), `${f}: the rule must name one interface, or programs can read what is typed`);
+    }
+  }
+});

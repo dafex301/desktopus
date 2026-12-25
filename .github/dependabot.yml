@@ -8,3 +8,6 @@ updates:
     directory: /
     schedule: { interval: monthly }
     groups: { packages: { patterns: ["*"], update-types: [minor, patch] } }
+    # Big steps need work on our side, so nobody is reminded of them every month.
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
+    open-pull-requests-limit: 2

@@ -41,7 +41,7 @@ About 450 mice and keyboards from Logitech, Razer, Corsair, SteelSeries, ASUS an
 | System | State |
 |---|---|
 | Windows 10 and 11 | Works, tested |
-| Linux | Builds and passes its tests. Needs people to try it with real devices, and the [udev rules](packaging) |
+| Linux | Builds and passes its tests. Needs people to try it with real devices |
 | macOS | The code is prepared, nobody has run it yet |
 
 ## Download
@@ -53,7 +53,8 @@ There is nothing to install.
 with Apple, which costs money every year, so macOS stops it the first time. Open it once, then go to System Settings > Privacy & Security, scroll
 down and choose **Open Anyway**. For keyboards and mice, macOS may also ask for Input Monitoring on the same page. It works on Apple and Intel processors with macOS 13 or newer.
 
-**Linux**: [build it yourself](#build) for now.
+**Linux** (also from 0.1.1): `Desktopus.deb` for Ubuntu 22.04, Debian 12 and newer, `Desktopus.rpm` for Fedora. Both also set the permissions for the devices.
+If you [build it yourself](#build), copy the [device rules](packaging) by hand.
 
 Windows may warn about an unknown publisher, because the file is not signed yet. It is built by
 [GitHub from this source](.github/workflows/release.yml), and `SHA256SUMS.txt` lets you check that you have the same file.
