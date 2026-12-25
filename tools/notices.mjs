@@ -1,9 +1,10 @@
-// Prints the licences of everything inside the Windows app, for the release page. Run with: node tools/notices.mjs
+// Prints the licences of everything inside the app, for the release page.
+// Run with: node tools/notices.mjs, and the name of a Rust target when it is not Windows.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-const TARGET = "x86_64-pc-windows-msvc";
+const TARGET = process.argv[2] ?? "x86_64-pc-windows-msvc";
 const { packages, resolve } = JSON.parse(execFileSync("cargo", ["metadata", "--format-version", "1", "--locked", "--filter-platform", TARGET], { maxBuffer: 2 ** 28 }));
 const crates = new Map(packages.map((p) => [p.id, p]));
 const nodes = new Map(resolve.nodes.map((n) => [n.id, n]));

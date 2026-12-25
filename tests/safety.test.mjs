@@ -1,0 +1,40 @@
+// Guards against code that hides something. Run with: node --test tests/safety.test.mjs
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import { test } from "node:test";
+
+const root = new URL("../", import.meta.url);
+const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
+const read = (f) => fs.readFileSync(new URL(f.split("/").map(encodeURIComponent).join("/"), root), "utf8");
+const TEXT = /\.(js|mjs|rs|json|toml|yml|md|html|css|plist|rules|txt|lock)$/;
+
+test("no invisible characters that make code read differently from what it does", () => {
+  // Direction marks, zero width characters and tags. A byte order mark may stand at the start.
+  const hidden = /[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]|[\u{e0000}-\u{e007f}]/u;
+  for (const f of files.filter((f) => TEXT.test(f))) {
+    const at = read(f).replace(/^\ufeff/, "").split("\n").findIndex((l) => hidden.test(l));
+    assert.equal(at, -1, `${f}:${at + 1} holds an invisible character`);
+  }
+});
+
+test("the interface runs no text as code and loads nothing from the internet", () => {
+  const bad = /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|srcdoc|new WebSocket|XMLHttpRequest|sendBeacon|["'`]javascript:/;
+  const outside = /(?:fetch|import|open)\(\s*["'`]https?:|(?:src|href|action)\s*=\s*["']?(?:https?:)?\/\/|url\(\s*["']?(?:https?:)?\/\//;
+  for (const f of files.filter((f) => /^ui\/.*\.(js|html|css)$/.test(f) && !f.startsWith("ui/vendor/"))) {
+    for (const [i, line] of read(f).split("\n").entries()) assert.ok(!bad.test(line) && !outside.test(line), `${f}:${i + 1}: ${line.trim().slice(0, 120)}`);
+  }
+});
+
+test("no programs or archives are in the repository", () => {
+  assert.deepEqual(files.filter((f) => /\.(exe|dll|so|dylib|msi|dmg|bin|zip|7z|rar|gz|jar|apk|bat|cmd|ps1|vbs|scr|lnk|wasm|node)$/i.test(f)), []);
+});
+
+test("workflows name their actions by exact commit and never give a pull request write access", () => {
+  for (const f of files.filter((f) => f.startsWith(".github/workflows/"))) {
+    const text = read(f);
+    for (const [, action] of text.matchAll(/uses:\s*(\S+)/g)) assert.match(action, /^[\w./-]+@[0-9a-f]{40}$/, `${f}: ${action}`);
+    assert.ok(!text.includes("pull_request_target"), `${f}: pull_request_target runs with the rights of the repository`);
+    assert.match(text, /^permissions:\r?\n  contents: read\r?$/m, `${f} must start with read access only`);
+  }
+});

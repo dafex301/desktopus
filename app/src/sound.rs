@@ -99,6 +99,8 @@ pub async fn sound_mute(app: AppHandle, output: String, muted: bool) -> Result<(
 /// Opens Equalizer APO's own site in the browser. The address is fixed.
 #[tauri::command]
 pub fn sound_site() -> Result<()> {
-    let opened = std::process::Command::new("explorer").arg("https://sourceforge.net/projects/equalizerapo/").spawn();
+    // With its full path, so that no other explorer.exe can take its place.
+    let windows = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+    let opened = std::process::Command::new(std::path::Path::new(&windows).join("explorer.exe")).arg("https://sourceforge.net/projects/equalizerapo/").spawn();
     opened.map(|_| ()).map_err(|e| e.to_string())
 }

@@ -47,7 +47,13 @@ About 450 mice and keyboards from Logitech, Razer, Corsair, SteelSeries, ASUS an
 ## Download
 
 Get `Desktopus.exe` from the [latest release](https://github.com/dafex301/desktopus/releases/latest), put it in a folder where it can stay, and open it.
-There is nothing to install. On Linux and macOS, [build it yourself](#build) for now.
+There is nothing to install.
+
+**Mac** (from version 0.1.1, which is not out yet): open `Desktopus.dmg` and drag Desktopus to Applications. The app is not registered
+with Apple, which costs money every year, so macOS stops it the first time. Open it once, then go to System Settings > Privacy & Security, scroll
+down and choose **Open Anyway**. For keyboards and mice, macOS may also ask for Input Monitoring on the same page. It works on Apple and Intel processors with macOS 13 or newer.
+
+**Linux**: [build it yourself](#build) for now.
 
 Windows may warn about an unknown publisher, because the file is not signed yet. It is built by
 [GitHub from this source](.github/workflows/release.yml), and `SHA256SUMS.txt` lets you check that you have the same file.
@@ -98,6 +104,8 @@ If linking fails with `LNK1104`, the folder path is too long. Move the project o
 More for developers is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Safety
+
+How the project keeps harmful code out, and how to report a problem: [SECURITY.md](SECURITY.md).
 
 - Device files hold data only. They cannot add commands.
 - Only listed settings are ever written. Firmware update, reset and bootloader commands of devices are not used.

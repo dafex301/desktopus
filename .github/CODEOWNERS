@@ -1,0 +1,8 @@
+# Everything needs a look from the maintainer. The lines below are the parts where a change can do the most harm.
+*                    @dafex301
+/.github/            @dafex301
+/app/                @dafex301
+/core/src/           @dafex301
+/vendor/             @dafex301
+/ui/vendor/          @dafex301
+/Cargo.lock          @dafex301

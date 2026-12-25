@@ -149,11 +149,17 @@ fn watch_battery(app: AppHandle) {
     });
 }
 
+/// The windows only ever show the app's own pages.
+fn ours(url: &tauri::Url) -> bool {
+    url.scheme() == "tauri" || (matches!(url.scheme(), "http" | "https") && url.host_str() == Some("tauri.localhost"))
+}
+
 fn main() {
     tauri::Builder::default()
         // Must be the first plugin: a second start only shows the running window.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_autostart::Builder::new().args(["--hidden"]).build())
+        .plugin(tauri::plugin::Builder::<_, ()>::new("stay").on_navigation(|_, url| ours(url)).build())
         .manage(Core(Mutex::new(Engine::new(Box::new(SystemBus), Store::system()))))
         .manage(sound::shared())
         .manage(studio::Studio::default())
@@ -229,4 +235,18 @@ fn main() {
             RunEvent::Reopen { .. } => show(_app),
             _ => {}
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ours;
+
+    #[test]
+    fn windows_never_leave_the_app() {
+        let is = |u: &str| ours(&u.parse().unwrap());
+        assert!(is("tauri://localhost/index.html") && is("http://tauri.localhost/tray.html?clear"));
+        for u in ["https://example.com/", "http://tauri.localhost.example.com/", "file:///C:/x.html", "data:text/html,x", "http://localhost/"] {
+            assert!(!is(u), "{u}");
+        }
+    }
 }

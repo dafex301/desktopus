@@ -90,9 +90,23 @@ cargo run -p desktopus-core -- studio
 | `ui` | The interface, plain HTML, CSS and JavaScript |
 | `ui/models` | One 3D model per file, data only |
 
+## Review a contribution
+
+For maintainers, before merging a pull request from someone else:
+
+1. **Do the changed files fit the description?** A device or a 3D model is one JSON file, and `docs/devices.md`. It needs no Rust, no workflow and no new package.
+2. **Look hardest at** `.github`, `build.rs` files, `Cargo.toml`, `Cargo.lock`, `vendor`, `ui/vendor` and `tools`. These run on your computer or in the release.
+3. **New packages:** is it needed, is the name spelled right, who makes it, how old is it? A new name in `Cargo.lock` without a reason is a no.
+4. **Bundled code** (`vendor`, `ui/vendor`) is only updated by you, from the original project, never from a pull request.
+5. **New commands to a device:** where do the bytes come from? Unexplained ones do not get in.
+6. **Never build or run it before reading it.** `cargo build` and `cargo test` already run its code. The checks on GitHub are the safe place.
+
+Unsure, or it is too much to read? Ask for a smaller one. Nobody is owed a merge.
+
 ## Make a release
 
 For maintainers: set the version in `Cargo.toml` and `app/tauri.conf.json`, run `cargo check`, commit, and push a tag such as `v0.2.0`.
-GitHub builds the app and leaves a draft. Try the file, write what is new, and publish it.
+GitHub builds the app for Windows and macOS and leaves a draft. Try the files, write what is new, and publish it.
+To only build, start the `release` workflow by hand.
 
 By contributing you agree that your work is published under the [MIT licence](LICENSE).
