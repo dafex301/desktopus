@@ -670,7 +670,7 @@ fn stores_keyboard_macros_and_restores_them() {
 
 #[test]
 fn stores_mouse_macros_and_restores_them() {
-    let (e, sim) = mouse(13, "macros");
+    let (e, sim) = mouse(13, "macros-mouse");
     let s = e.read(MOUSE).unwrap();
     assert!(s.macros.is_none() && s.macros_unread && s.actions.iter().all(|a| a.name != "Macro"));
     assert!(e.load_macros(MOUSE).unwrap_err().contains("leaves them alone"));

@@ -120,9 +120,14 @@ impl Store {
     }
 
     pub fn save_backup(&self, device: &str, name: &str, state: &DeviceState, auto: bool) -> Result<Backup> {
-        let saved_at = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_millis() as u64;
+        let mut saved_at = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_millis() as u64;
+        // Two in the same millisecond must not replace each other.
+        let file = |at: u64| format!("{}-{at}.json", device.replace(':', "-"));
+        while self.home.join("backups").join(file(saved_at)).exists() {
+            saved_at += 1;
+        }
         let backup = Backup {
-            file: format!("{}-{saved_at}.json", device.replace(':', "-")),
+            file: file(saved_at),
             device: device.into(),
             name: name.into(),
             saved_at,

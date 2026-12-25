@@ -141,7 +141,7 @@ function items(s) {
     { id: "pauses", type: "toggle", label: "Record my pauses too", value: !!s.ui.pauses, disabled, set: (on) => { s.ui.pauses = on; s.redraw(); } },
     macros.text && { id: `text${index}`, type: "entry", label: "Or type a text", placeholder: "Text", most: 200, value: now.steps.length === 1 && now.steps[0].type === "text" ? now.steps[0].text : "", disabled,
       note: "Plain English letters, digits and signs.", action: { label: "Use", run: (text) => set({ steps: [{ type: "text", text }] }) } },
-    macros.repeats && full && choose({ id: "mode", label: "Play it", value: now.mode, options: ["A set number of times", "Until another click", "While held"].map((label, id) => ({ id, label })), disabled, set: (mode) => set({ mode }) }),
+    macros.repeats && full && choose({ id: "mode", label: "Play it", value: now.mode, options: ["Set times", "Until a click", "While held"].map((label, id) => ({ id, label })), disabled, set: (mode) => set({ mode }) }),
     macros.repeats && full && now.mode === 0 && { id: "times", type: "slider", label: "Times", value: now.times, min: 1, max: Math.max(20, now.times), disabled, set: (times) => set({ times }) },
     macros.repeats && full && { id: `name${index}`, type: "entry", label: "Name", placeholder: `Macro ${index + 1}`, most: 20, value: now.name, disabled, action: { label: "Save", run: (name) => set({ name }) } },
     { id: "next", type: "note", text: `Choose it for a ${mouse ? "button under Buttons" : "key under Keys"}. Do not store passwords: anyone with the ${mouse ? "mouse" : "keyboard"} can play them.` },
