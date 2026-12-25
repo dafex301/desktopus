@@ -104,6 +104,7 @@ states["046d:c099"] = {
 }
 states["1b1c:1bdc"] = { firmware: "5.6", dpi: { active: 0, min: 1200, max: 1200, stages: [{ dpi: 1200, enabled: true, color: "" }] }, polling: { hz: 1000, options: [] }, buttons: [], keymap: null, locked: ["dpi", "polling"],
   settings: [text("Device", "In use by another program", "Its own settings are not active now.")] };
+for (const key of ["1d57:fa60", "320f:5088"]) states[key].macros_unread = true;
 for (const key of ["demo:mouse", "demo:sleeper", "demo:stubborn"]) states[key] = structuredClone(states["1d57:fa60"]);
 states["demo:keyboard"] = states["320f:5088"];
 const saves = {}; // device -> [{ file, saved_at, state }]
@@ -116,14 +117,25 @@ const calls = {
   active_profile: () => window.demoProfile ?? null,
   scan: () => devices.map(found), key_names: () => names, definition: ({ id }) => definitions[id] ?? null,
   backups: ({ key }) => saves[key] ?? [], backup: ({ key }) => { awake(key); return save(key); },
+  last_state: () => null,
+  read_macros: ({ key }) => {
+    awake(key);
+    const mouse = !states[key].keymap;
+    const none = { name: "", steps: [], mode: 0, times: 0, foreign: false };
+    const copy = [["down", 0xe0], ["down", 6], ["up", 6], ["up", 0xe0]].flatMap(([type, key]) => [{ type, key }, { type: "wait", ms: 20 }]);
+    const macros = { slots: Array.from({ length: mouse ? 3 : 16 }, (_, i) => (i ? none : { ...none, name: mouse ? "Copy" : "", steps: copy, times: mouse ? 1 : 0 })), text: !mouse, repeats: mouse };
+    states[key] = { ...states[key], macros_unread: false, macros, actions: mouse ? [...states[key].actions, { code: 0x12, name: "Macro" }] : states[key].actions };
+    return structuredClone(states[key]);
+  },
   read: ({ key }) => { awake(key); return structuredClone(states[key]); },
   restore: ({ key, file }) => { awake(key); save(key); states[key] = structuredClone(saves[key].find((b) => b.file === file).state); return structuredClone(states[key]); },
   save_report: ({ key }) => `reports/${key.replace(":", "-")}.json`, import_definition: ({ text }) => JSON.parse(text),
-  autostart: () => false, set_autostart: () => {}, model_list: () => [], model_save: () => {}, model_remove: () => {}, take_open_device: () => null, window_theme: () => {},
+  battery_alerts: () => true, set_battery_alerts: () => {}, autostart: () => false, set_autostart: () => {}, model_list: () => [], model_save: () => {}, model_remove: () => {}, take_open_device: () => null, window_theme: () => {},
   apply: ({ key, changes }) => {
     awake(key);
     if (key === "demo:stubborn") throw "The mouse kept its old settings";
     save(key);
+    changes = changes.map((c) => (c.type === "lighting_preview" ? { ...c, type: "lighting" } : c));
     states[key] = changes.reduce(put, states[key]);
     return structuredClone(states[key]);
   },

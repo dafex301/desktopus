@@ -1,3 +1,4 @@
+use crate::macros::{Macro, Macros};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -18,6 +19,11 @@ pub struct DeviceState {
     pub keymap: Option<Keymap>,
     #[serde(default)]
     pub lighting: Option<Lighting>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub macros: Option<Macros>,
+    /// It can have macros, but they were not read yet: that takes long, and a mouse stops moving meanwhile.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub macros_unread: bool,
     #[serde(default)]
     pub controller: Option<Controller>,
     /// Settings with no place of their own above, in the order to show them.
@@ -218,9 +224,14 @@ pub enum Change {
     Power(Power),
     Polling { hz: u16 },
     Lighting(Lighting),
+    /// Shows it at once, for a slider that still moves. It is gone after a restart of the keyboard
+    /// unless `Lighting` follows, because each lasting change wears out its memory a little.
+    LightingPreview(Lighting),
     Light { code: u8 },
     Profile { index: usize, profile: Profile },
     Key { layer: usize, row: usize, col: usize, code: u16 },
+    /// Replaces one macro in the device.
+    Macro { index: usize, value: Macro },
     /// One of `DeviceState::settings`.
     Setting { id: String, value: Value },
 }
@@ -244,6 +255,7 @@ pub enum Feature {
     Options,
     Gyro,
     Curves,
+    Macros,
     Settings,
 }
 
@@ -256,9 +268,10 @@ impl Change {
             Change::Button { .. } => vec![Feature::MouseButtons],
             Change::Power(_) => vec![Feature::Power],
             Change::Polling { .. } => vec![Feature::Polling],
-            Change::Lighting(_) => vec![Feature::Lighting],
+            Change::Lighting(_) | Change::LightingPreview(_) => vec![Feature::Lighting],
             Change::Light { .. } => vec![Feature::Lights],
             Change::Key { .. } => vec![Feature::Keys],
+            Change::Macro { .. } => vec![Feature::Macros],
             Change::Setting { .. } => vec![Feature::Settings],
             Change::Profile { index, profile: new } => {
                 let old = now.controller.as_ref().and_then(|c| c.profiles.get(*index)).cloned().unwrap_or_default();

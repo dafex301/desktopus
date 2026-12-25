@@ -6,6 +6,7 @@ pub mod families;
 pub mod hid;
 pub mod keycodes;
 pub mod live;
+pub mod macros;
 pub mod model;
 pub mod monitor;
 pub mod scan;

@@ -1,8 +1,10 @@
 // A keyboard with VIA: what each key does on each layer, and its light.
 import { MODS, fromHex, isPlain, keyName, modsOf, toHex } from "./changes.js";
+import { list as macros } from "./macros.js";
 import { LIGHT_COLORS, choose, hold, tab } from "./parts.js";
 
 const NOTHING = 0;
+const MACRO = 0x7700; // and up: the key plays that macro
 const PASS = 1; // the key does what the layer below says
 const partOf = (k) => `${k.row}.${k.col}`;
 const layerName = (n) => (n ? String(n) : "Base");
@@ -74,7 +76,8 @@ function keys(s) {
   const mods = picked ? modsOf(code) : 0;
   const plain = mods ? code & 0xff : code;
   const set = (to) => s.set({ type: "key", layer, row: picked.row, col: picked.col, code: to });
-  const jobs = [...s.names.values()].map((n) => ({ id: n.code, label: n.name, group: n.group }));
+  const plays = macros(s);
+  const jobs = [...s.names.values()].filter((n) => n.group !== "Macros" || n.code - MACRO < plays.length).map((n) => ({ id: n.code, label: n.group === "Macros" ? plays[n.code - MACRO].label : n.name, group: n.group }));
   return [
     layers.length > 1 && choose({ id: "layer", label: "Layer", value: layer, options: layers.map((_, id) => ({ id, label: layerName(id) })), set: (n) => { s.ui.layer = n; s.redraw(); } }),
     { id: "keymap", type: "keymap", value: picked ? partOf(picked) : null, name: picked && keyLabel(s, picked), disabled,

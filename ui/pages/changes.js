@@ -11,6 +11,7 @@ export function idOf(c) {
     case "profile": return `profile${c.index}`;
     case "key": return `key${c.layer}.${c.row}.${c.col}`;
     case "setting": return `setting${c.id}`;
+    case "macro": return `macro${c.index}`;
     default: return c.type;
   }
 }
@@ -31,6 +32,7 @@ export function put(state, change) {
     case "light": return { ...state, controller: { ...state.controller, light: c.code } };
     case "profile": return { ...state, controller: { ...state.controller, profiles: at(state.controller.profiles, c.index, (p) => ({ ...p, ...c.profile })) } };
     case "key": return { ...state, keymap: { ...state.keymap, layers: at(state.keymap.layers, c.layer, (l) => at(l, c.row * state.keymap.cols + c.col, () => c.code)) } };
+    case "macro": return { ...state, macros: { ...state.macros, slots: at(state.macros.slots, c.index, () => c.value) } };
     case "setting": return { ...state, settings: state.settings.map((s) => (s.id === c.id ? { ...s, value: c.value } : s)) };
     default: throw new Error(`Unknown change ${type}`);
   }
@@ -64,6 +66,7 @@ export function back(now, then) {
     const old = then.keymap?.layers[layer]?.[i];
     add(old !== undefined && code !== old, { type: "key", layer, row: Math.floor(i / now.keymap.cols), col: i % now.keymap.cols, code: old });
   }));
+  now.macros?.slots.forEach((m, index) => { const old = then.macros?.slots[index]; add(old && !old.foreign && !equal(m, old), { type: "macro", index, value: old }); });
   const before = new Map((then.settings ?? []).map((s) => [s.id, s]));
   for (const s of now.settings ?? []) {
     const old = before.get(s.id);
@@ -73,6 +76,7 @@ export function back(now, then) {
 }
 
 const words = (e) => String(e?.message ?? e);
+const SOON = 40;
 /** The engine refuses a device that sleeps or is gone before it sends anything, so asking again is safe. */
 export const isAway = (e) => /wake|no longer connected/i.test(words(e));
 
@@ -80,9 +84,9 @@ export const isAway = (e) => /wake|no longer connected/i.test(words(e));
  * Holds changes back until 500 ms after the last one and writes one batch at a time.
  * `write(changes, again)` does it; `again` is true when the device was away the last time.
  * `failed(error)` gets the device's real values back, `done(result)` keeps the new ones.
- * `tell()` runs after every step.
+ * `tell()` runs after every step. A change that is `soon` does not wait for the last one, so a light follows its slider.
  */
-export function createQueue({ write, done, failed, tell = () => {}, wait = 500, retry = (tries) => (tries < 20 ? 1500 : 5000), clock = globalThis }) {
+export function createQueue({ write, done, failed, tell = () => {}, wait = 500, soon = () => false, retry = (tries) => (tries < 20 ? 1500 : 5000), clock = globalThis }) {
   let waiting = new Map();
   let sending = null;
   let held = false; // another job has the device
@@ -136,6 +140,7 @@ export function createQueue({ write, done, failed, tell = () => {}, wait = 500, 
       if (same && !sending?.has(id)) waiting.delete(id);
       else insert(waiting, id, change);
       if (!waiting.size) { stop(); if (!sending) [away, tries] = [null, 0]; }
+      else if (!away && soon(change)) timer || later(SOON);
       else if (!away) later(wait);
       settle();
     },

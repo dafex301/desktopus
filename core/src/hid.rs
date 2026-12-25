@@ -149,7 +149,15 @@ fn linux_pads(text: &str) -> Vec<Interface> {
 }
 
 fn open_path(interface: &Interface) -> Result<hidapi::HidDevice> {
-    let api = hidapi::HidApi::new().map_err(|e| e.to_string())?;
+    // Making one lists every device and asks each for its name, which takes 0.3 s. Opening needs no list.
+    static API: std::sync::OnceLock<hidapi::HidApi> = std::sync::OnceLock::new();
+    let api = match API.get() {
+        Some(api) => api,
+        None => {
+            let api = hidapi::HidApi::new().map_err(|e| e.to_string())?;
+            API.get_or_init(|| api)
+        }
+    };
     let path = std::ffi::CString::new(interface.path.clone()).map_err(|e| e.to_string())?;
     api.open_path(&path).map_err(|e| format!("Could not open the device: {e}"))
 }

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { back, createQueue, equal, fromHex, idOf, isAway, keyName, modsOf, moveRange, put, snapDpi, toHex } from "../ui/pages/changes.js";
 import { connection, consent, create, kindOf } from "../ui/pages/hid.js";
 import { readyLooks } from "../ui/pages/keyboard.js";
+import { USAGE, recorder, shown } from "../ui/pages/macros.js";
 import { switchStage } from "../ui/pages/mouse.js";
 import { heldParts, optionTab } from "../ui/pages/pad.js";
 import { choose, curvePath, search, steps, tab } from "../ui/pages/parts.js";
@@ -374,4 +375,82 @@ test("a sleeping device keeps the name it had", async () => {
 test("only refusals before anything is sent count as asleep", () => {
   assert.ok(isAway(ASLEEP) && isAway(new Error("The device is no longer connected")));
   assert.ok(!isAway("The mouse kept its old settings"));
+});
+
+// ---- light that follows a slider, and macros ----
+
+const LIGHT = { effect: 1, brightness: 3, speed: 1, hue: 10, saturation: 255 };
+const board = { family: "via", keyboard: { rows: 1, cols: 2, keys: [{ row: 0, col: 0, x: 0, y: 0, w: 1 }], lighting: { effects: ["Off", "Solid"], max_brightness: 9, max_speed: 4 } } };
+
+test("a light follows its slider without being stored, and is stored once when it rests", async () => {
+  let state = { firmware: "VIA 11", buttons: [], keymap: { rows: 1, cols: 2, layers: [[4, 5]] }, lighting: LIGHT };
+  const w = world({ ...DEVICE, kind: "keyboard" }, (c, a) => {
+    if (c === "definition") return board;
+    if (c === "read") return structuredClone(state);
+    if (c === "apply") return structuredClone((state = a.changes.map((x) => ({ ...x, type: "lighting" })).reduce(put, state)));
+  });
+  const page = await open(w);
+  for (const v of [4, 5, 6, 7]) { item(page, "lighting", "brightness").set(v); await pause(60); }
+  const moving = w.of("apply").flatMap((a) => a.changes);
+  assert.ok(moving.length >= 2, `${moving.length} writes while it moves`);
+  assert.ok(moving.every((c) => c.type === "lighting_preview"));
+  await page.close();
+  const all = w.of("apply").flatMap((a) => a.changes);
+  assert.deepEqual([all.filter((c) => c.type === "lighting").length, all.at(-1)], [1, { type: "lighting", ...LIGHT, brightness: 7 }]);
+  await pause(0);
+  assert.deepEqual(w.of("unsaved").at(-1), { on: false });
+});
+
+test("the last settings show at once, before the device answers", async () => {
+  let answer;
+  const { controller, keymap, lighting, settings, ...plain } = STATE;
+  const w = world(DEVICE, (c) => (c === "last_state" ? structuredClone(plain) : c === "read" ? new Promise((r) => (answer = r)) : undefined));
+  const page = await open(w);
+  assert.equal(item(page, "pointer", "polling").value, 1000);
+  answer({ ...structuredClone(plain), polling: { hz: 500, options: [500, 1000] } });
+  await pause(5);
+  assert.equal(item(page, "pointer", "polling").value, 500);
+  await page.close();
+});
+
+test("a recording lets go of every key and keeps pauses only when asked", () => {
+  const take = (pauses) => {
+    const r = recorder(pauses);
+    r.down("ControlLeft", 0); r.down("KeyC", 100); r.down("KeyC", 120); r.up("KeyC", 163); r.down("Nothing", 170); r.up("KeyZ", 180);
+    return r.stop();
+  };
+  const keys = [["down", 0xe0], ["down", 6], ["up", 6], ["up", 0xe0]];
+  const steps = take(false);
+  assert.deepEqual(steps.filter((s) => s.type !== "wait").map((s) => [s.type, s.key]), keys);
+  assert.deepEqual(steps.filter((s) => s.type === "wait").map((s) => s.ms), [20, 20, 20]);
+  assert.deepEqual(take(true).filter((s) => s.type === "wait").map((s) => s.ms), [100, 60, 20]);
+  const name = (k) => (k === 6 ? "C" : "Ctrl");
+  assert.deepEqual(shown(steps, name), ["Ctrl ↓", "C", "Ctrl ↑"]);
+  assert.deepEqual(shown([{ type: "text", text: "Hi" }, { type: "wait", ms: 1500 }], name), ['"Hi"', "1.5 s"]);
+  assert.equal(new Set(USAGE.values()).size, USAGE.size);
+  assert.deepEqual(["KeyA", "KeyZ", "Digit0", "Slash", "F12", "ArrowUp", "NumpadEnter", "Numpad0", "F24", "MetaRight"].map((k) => USAGE.get(k)), [4, 0x1d, 0x27, 0x38, 0x45, 0x52, 0x58, 0x62, 0x73, 0xe7]);
+});
+
+test("macros are read only when asked for, and an undo brings the old one back", async () => {
+  const none = { name: "", steps: [], mode: 0, times: 0, foreign: false };
+  const macros = { slots: [none, none], text: false, repeats: true };
+  const { controller, keymap, lighting, settings, ...plain } = structuredClone(STATE);
+  let state = { ...plain, macros_unread: true };
+  const w = world({ ...DEVICE, untried: [] }, (c, a) => {
+    if (c === "read_macros") return structuredClone((state = { ...state, macros_unread: false, macros }));
+    if (c === "read") return structuredClone(state);
+    if (c === "apply") return structuredClone((state = a.changes.reduce(put, state)));
+  });
+  const page = await open(w);
+  assert.equal(w.of("read_macros").length, 0);
+  item(page, "macros", "load").actions[0].run();
+  await pause(60);
+  const steps = [{ type: "down", key: 4 }, { type: "wait", ms: 20 }, { type: "up", key: 4 }];
+  item(page, "macros", "steps0").done(steps);
+  assert.deepEqual(item(page, "macros", "which").options.map((o) => o.label), ["Macro 1", "Macro 2 (empty)"]);
+  const { reset } = page.tabs().find((t) => t.id === "macros");
+  assert.equal(reset.disabled, false);
+  await w.hid.list();
+  await page.close();
+  assert.deepEqual(w.of("apply")[0].changes, [{ type: "macro", index: 0, value: { ...none, steps, times: 1 } }]);
 });

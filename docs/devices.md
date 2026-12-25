@@ -16,8 +16,8 @@ cargo run -p desktopus-core -- devices --markdown > docs/devices.md
 | [Sony DualSense](../core/devices/sony-dualsense.json) | controller | `054c:0ce6` | Live view only | Live view only |  |
 | [Sony DualSense Edge](../core/devices/sony-dualsense-edge.json) | controller | `054c:0df2` | Live view only | Live view only |  |
 | [Sony DualShock 4](../core/devices/sony-dualshock-4.json) | controller | `054c:05c4`, `054c:09cc`, `054c:0ba0` | Live view only | Live view only |  |
-| [WOBKEY Rainy 75](../core/devices/wobkey-rainy-75.json) | keyboard | `320f:5088`, `320f:5055` | Tested | Tested |  |
-| [VortexSeries Ignix F7](../core/devices/vortexseries-ignix-f7.json) | mouse | `1d57:fa60` | Tested | Tested | mouse buttons, power, stage colors |
+| [WOBKEY Rainy 75](../core/devices/wobkey-rainy-75.json) | keyboard | `320f:5088`, `320f:5055` | Tested | Tested | macros |
+| [VortexSeries Ignix F7](../core/devices/vortexseries-ignix-f7.json) | mouse | `1d57:fa60` | Tested | Tested | mouse buttons, power, stage colors, macros |
 
 # From PeriHub
 

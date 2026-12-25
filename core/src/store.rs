@@ -141,6 +141,24 @@ impl Store {
         Ok(backup)
     }
 
+    fn last_file(&self, device: &str, name: &str) -> PathBuf {
+        let safe = |s: &str| s.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect::<String>();
+        self.home.join("last").join(format!("{}-{}.json", safe(device), safe(name)))
+    }
+
+    /// What a device held when it was last read, so that its page opens at once.
+    pub fn save_last(&self, device: &str, name: &str, state: &DeviceState) -> Result<()> {
+        write(&self.last_file(device, name), state)
+    }
+
+    pub fn last(&self, device: &str, name: &str) -> Option<DeviceState> {
+        serde_json::from_str(&fs::read_to_string(self.last_file(device, name)).ok()?).ok()
+    }
+
+    pub fn forget_last(&self, device: &str, name: &str) {
+        let _ = fs::remove_file(self.last_file(device, name));
+    }
+
     /// Newest first.
     pub fn backups(&self, device: &str) -> Vec<Backup> {
         let mut list: Vec<Backup> = json_files(&self.home.join("backups"))

@@ -2,12 +2,16 @@
 //! be requested through report 0xA0 before each read.
 //!
 //! Report 0x10 enters the bootloader on this platform. Only the ids in
-//! `READABLE` and `WRITABLE` ever leave this module.
+//! `READABLE` and `WRITABLE`, and the macro report, ever leave this module.
 use super::paw3311::CODES;
 use crate::hid::{Bus, Channel, Interface};
+use crate::macros::{self, Macros};
 use crate::model::*;
 use crate::Result;
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
+
+type Raw = BTreeMap<String, String>;
 
 pub const EVENTS_PAGE: u16 = 0x0a;
 pub const CONFIG_PAGE: u16 = 0x0b;
@@ -20,10 +24,17 @@ const FIRMWARE: u8 = 0x0b;
 const READABLE: [(u8, usize); 5] = [(FIRMWARE, 8), (DPI, 56), (POLLING, 9), (BUTTONS, 59), (POWER, 15)];
 const WRITABLE: [u8; 4] = [DPI, POLLING, BUTTONS, POWER];
 
+/// One macro. Read as 131 bytes, written as three parts of 64.
+const MACRO: u8 = 0x09;
+const MACRO_LEN: usize = 131;
+/// The macros Desktopus offers. The mouse finds one by its number, and these are 1 to 3.
+const MACRO_SLOTS: u8 = 3;
+
 const LEFT_CLICK: u8 = 0x02;
 const SHORTCUT: u8 = 0x11;
-/// What a button may be set to. Macros and the wireless switch are left out:
-/// a button that already has one keeps it.
+const PLAY: u8 = 0x12;
+/// What a button may be set to. The wireless switch is left out: a button that already has it keeps it.
+/// Macros come on top when the mouse shows that it has them.
 const ACTIONS: [(u8, &str); 24] = [
     (LEFT_CLICK, "Left click"),
     (0x03, "Right click"),
@@ -106,9 +117,14 @@ pub fn open(bus: &dyn Bus, interfaces: &[Interface]) -> Result<Box<dyn Channel>>
 
 fn fetch(ch: &mut dyn Channel, id: u8) -> Result<Vec<u8>> {
     let len = READABLE.iter().find(|r| r.0 == id).ok_or("Report not allowed")?.1;
-    for _ in 0..8 {
+    ask(ch, id, len, 1, 8, |d| intact(id, d))
+}
+
+/// `which`: the profile, or the number of a macro.
+fn ask(ch: &mut dyn Channel, id: u8, len: usize, which: u8, tries: usize, good: impl Fn(&[u8]) -> bool) -> Result<Vec<u8>> {
+    for _ in 0..tries {
         // The first request after a pause is often refused, so errors just retry.
-        if ch.set_feature(&[0xa0, id, len as u8, 0, 1, 0, 0, 0]).is_err() {
+        if ch.set_feature(&[0xa0, id, len as u8, 0, which, 0, 0, 0]).is_err() {
             ch.pause(Duration::from_millis(250));
             continue;
         }
@@ -117,7 +133,7 @@ fn fetch(ch: &mut dyn Channel, id: u8) -> Result<Vec<u8>> {
             if matches!(ch.get_feature(0xa0, 8).as_deref(), Ok([0xa0, 1, ..])) {
                 ch.pause(Duration::from_millis(120));
                 if let Ok(data) = ch.get_feature(id, len) {
-                    if intact(id, &data) {
+                    if good(&data) {
                         return Ok(data);
                     }
                 }
@@ -128,6 +144,38 @@ fn fetch(ch: &mut dyn Channel, id: u8) -> Result<Vec<u8>> {
         ch.pause(Duration::from_millis(500));
     }
     Err("The mouse did not answer. Move it to wake it up, then try again.".into())
+}
+
+/// A macro without the bytes around it. Only one that arrives whole counts.
+fn fetch_macro(ch: &mut dyn Channel, number: u8, tries: usize) -> Result<Vec<u8>> {
+    let good = |d: &[u8]| d.len() == MACRO_LEN && d[0] == MACRO && d[2] == number && d[129..] == [sum(&d[3..129])[1], sum(&d[3..129])[0]];
+    ask(ch, MACRO, MACRO_LEN, number, tries, good).map(|d| d[3..129].to_vec())
+}
+
+fn send_macro(ch: &mut dyn Channel, number: u8, body: &[u8]) -> Result<()> {
+    let mut parts = [[0u8; 64]; 3];
+    for (i, (part, bytes)) in parts.iter_mut().zip(body.chunks(60)).enumerate() {
+        part[..4].copy_from_slice(&[MACRO, 64, number, i as u8]);
+        part[4..4 + bytes.len()].copy_from_slice(bytes);
+    }
+    // The last byte of the steps is left out, as in the research. Macros made here keep it empty.
+    parts[2][10..12].copy_from_slice(&sum(&body[..macros::BODY - 1]));
+    for part in &parts {
+        ch.set_feature(part)?;
+        ch.pause(Duration::from_millis(150));
+    }
+    ch.pause(Duration::from_millis(1000));
+    if fetch_macro(ch, number, 4)? == body { Ok(()) } else { Err("The mouse kept its old macro".into()) }
+}
+
+fn write_macro(ch: &mut dyn Channel, number: u8, old: &[u8], body: &[u8]) -> Result<()> {
+    if old == body {
+        return Ok(());
+    }
+    send_macro(ch, number, body).map_err(|e| {
+        let undone = fetch_macro(ch, number, 4).is_ok_and(|now| now == old) || send_macro(ch, number, old).is_ok();
+        if undone { e } else { "The macro could not be stored completely. Wake the mouse and restore the latest backup.".into() }
+    })
 }
 
 fn sum(data: &[u8]) -> [u8; 2] {
@@ -187,7 +235,7 @@ fn parse_polling(d: &[u8]) -> Option<Polling> {
 
 fn action_name(code: u8) -> String {
     match code {
-        0x12 => "Macro".into(),
+        PLAY => "Macro".into(),
         0x3c => "Switch connection".into(),
         _ => ACTIONS.iter().find(|a| a.0 == code).map_or(format!("Unknown (0x{code:02x})"), |a| a.1.into()),
     }
@@ -210,35 +258,100 @@ fn to_write_order(d: &[u8]) -> Vec<u8> {
     out
 }
 
+fn name_of(id: u8) -> String {
+    format!("{id:02x}")
+}
+
+/// A report that was read before.
+fn kept(raw: &Raw, id: u8) -> Result<Vec<u8>> {
+    raw.get(&name_of(id)).and_then(|t| unhex(t)).filter(|d| intact(id, d)).ok_or("This mouse has no such setting".into())
+}
+
+fn kept_macro(raw: &Raw, number: u8) -> Result<Vec<u8>> {
+    let body = raw.get(&format!("macro{number}")).and_then(|t| unhex(t)).filter(|b| b.len() == macros::BODY);
+    body.ok_or("Read the macros of this mouse first".into())
+}
+
+/// Reads everything but the macros. The mouse stops moving for a moment at each report, so do it seldom.
 pub fn read(ch: &mut dyn Channel) -> Result<DeviceState> {
-    let mut state = DeviceState::default();
+    let mut raw = Raw::new();
     for (id, _) in READABLE {
-        let d = match fetch(ch, id) {
-            Ok(d) => d,
+        match fetch(ch, id) {
+            Ok(d) => raw.insert(name_of(id), hex(&d)),
             // Some models have no such report. The rest still works.
             Err(_) if id == POWER => continue,
             Err(e) => return Err(e),
         };
-        match id {
-            FIRMWARE => state.firmware = Some(format!("{}.{:02}", d[2], d[3])),
-            DPI => state.dpi = Some(parse_dpi(&d)),
-            POLLING => state.polling = parse_polling(&d),
-            POWER => state.power = Some(Power { sleep_seconds: d[9] as u16 * 30, debounce_ms: d[10] * 2 }),
-            // Zeroed slots are unused.
-            _ => {
-                state.buttons = (0..18)
-                    .filter(|i| d[3 + i * 3] != 0)
-                    .map(|slot| {
-                        let at = 3 + slot * 3;
-                        Button { slot, action: action_name(d[at]), code: d[at], modifier: d[at + 1], key: d[at + 2] }
-                    })
-                    .collect();
-                state.actions = ACTIONS.iter().map(|a| Named { code: a.0 as u32, name: a.1.into() }).collect();
-            }
-        }
-        state.raw.insert(format!("{id:02x}"), hex(&d));
     }
-    Ok(state)
+    Ok(parse(raw))
+}
+
+/// What the reports say. Touches no device.
+pub fn parse(raw: Raw) -> DeviceState {
+    let mut state = DeviceState::default();
+    if let Ok(d) = kept(&raw, FIRMWARE) {
+        state.firmware = Some(format!("{}.{:02}", d[2], d[3]));
+    }
+    state.dpi = kept(&raw, DPI).ok().map(|d| parse_dpi(&d));
+    state.polling = kept(&raw, POLLING).ok().and_then(|d| parse_polling(&d));
+    state.power = kept(&raw, POWER).ok().map(|d| Power { sleep_seconds: d[9] as u16 * 30, debounce_ms: d[10] * 2 });
+    if let Ok(d) = kept(&raw, BUTTONS) {
+        // Zeroed slots are unused.
+        state.buttons = (0..18)
+            .filter(|i| d[3 + i * 3] != 0)
+            .map(|slot| {
+                let at = 3 + slot * 3;
+                Button { slot, action: action_name(d[at]), code: d[at], modifier: d[at + 1], key: d[at + 2] }
+            })
+            .collect();
+        state.actions = ACTIONS.iter().map(|a| Named { code: a.0 as u32, name: a.1.into() }).collect();
+    }
+    match (1..=MACRO_SLOTS).map(|n| kept_macro(&raw, n)).collect::<Result<Vec<_>>>() {
+        Ok(all) => {
+            state.macros = Some(Macros { slots: all.iter().map(|b| macros::from_beken(b)).collect(), text: false, repeats: true });
+            state.actions.push(Named { code: PLAY as u32, name: "Macro".into() });
+        }
+        Err(_) => state.macros_unread = true,
+    }
+    state.raw = raw;
+    state
+}
+
+/// Adds the macros to `now`. Where a mouse does not hand them out, nothing is ever written, because nothing could be put back.
+pub fn load_macros(ch: &mut dyn Channel, now: &DeviceState) -> Result<DeviceState> {
+    let mut raw = now.raw.clone();
+    for n in 1..=MACRO_SLOTS {
+        let body = fetch_macro(ch, n, 3).map_err(|_| "This mouse does not hand out its macros, so Desktopus leaves them alone.")?;
+        raw.insert(format!("macro{n}"), hex(&body));
+    }
+    Ok(parse(raw))
+}
+
+/// Reads again only what the changes touch, so that nothing is built on an old value.
+pub fn refresh(ch: &mut dyn Channel, now: &DeviceState, changes: &[Change]) -> Result<DeviceState> {
+    let mut raw = now.raw.clone();
+    let id = |c: &Change| match c {
+        Change::DpiStage { .. } | Change::ActiveStage { .. } | Change::StageColor { .. } | Change::StageEnabled { .. } => Some(DPI),
+        Change::Polling { .. } => Some(POLLING),
+        Change::Button { .. } => Some(BUTTONS),
+        Change::Power(_) => Some(POWER),
+        _ => None,
+    };
+    for id in WRITABLE.into_iter().filter(|w| changes.iter().any(|c| id(c) == Some(*w))) {
+        raw.insert(name_of(id), hex(&fetch(ch, id)?));
+    }
+    for change in changes {
+        if let Change::Macro { index, .. } = change {
+            let number = slot(*index)?;
+            kept_macro(&raw, number)?;
+            raw.insert(format!("macro{number}"), hex(&fetch_macro(ch, number, 4)?));
+        }
+    }
+    Ok(parse(raw))
+}
+
+fn slot(index: usize) -> Result<u8> {
+    u8::try_from(index + 1).ok().filter(|n| *n <= MACRO_SLOTS).ok_or("That macro does not exist on this mouse".into())
 }
 
 /// Edits the DPI report in place, so bytes we do not understand stay as they are.
@@ -284,8 +397,8 @@ fn edit_dpi(d: &mut [u8], change: &Change) -> Result<()> {
     Ok(())
 }
 
-/// Works out the reports to send without touching the device.
-fn plan(ch: &mut dyn Channel, changes: &[Change]) -> Result<Vec<Vec<u8>>> {
+/// Works out the reports to send, from the ones that were just read.
+fn plan(raw: &Raw, changes: &[Change]) -> Result<Vec<Vec<u8>>> {
     let (mut dpi, mut polling, mut buttons, mut power) = (None, None, None::<Vec<u8>>, None);
     // Switching a stage off must see the new active stage, whatever the order.
     let mut changes: Vec<&Change> = changes.iter().collect();
@@ -299,18 +412,26 @@ fn plan(ch: &mut dyn Channel, changes: &[Change]) -> Result<Vec<Vec<u8>>> {
         match change {
             Change::DpiStage { .. } | Change::ActiveStage { .. } | Change::StageColor { .. } | Change::StageEnabled { .. } => {
                 if dpi.is_none() {
-                    dpi = Some(fetch(ch, DPI)?);
+                    dpi = Some(kept(raw, DPI)?);
                 }
                 edit_dpi(dpi.as_mut().unwrap(), change)?;
             }
             Change::Button { slot, code, modifier, key } => {
                 if buttons.is_none() {
-                    buttons = Some(fetch(ch, BUTTONS)?);
+                    buttons = Some(kept(raw, BUTTONS)?);
                 }
                 let d = buttons.as_mut().unwrap();
                 let at = 3 + slot * 3;
                 if *slot >= 18 || d[at] == 0 || d[at] == 0x3c {
                     return Err("That button cannot be changed".into());
+                }
+                if *code == PLAY {
+                    if *modifier != 0 || !(1..=MACRO_SLOTS).contains(key) {
+                        return Err("That macro does not exist on this mouse".into());
+                    }
+                    kept_macro(raw, *key)?;
+                    d[at..at + 3].copy_from_slice(&[PLAY, 0, *key]);
+                    continue;
                 }
                 let shortcut = *code == SHORTCUT;
                 if !ACTIONS.iter().any(|a| a.0 == *code) || *modifier > 15 || shortcut != (*key >= 4 && *key <= 0xe7) || (!shortcut && *modifier != 0) {
@@ -323,7 +444,7 @@ fn plan(ch: &mut dyn Channel, changes: &[Change]) -> Result<Vec<Vec<u8>>> {
                 if p.sleep_seconds % 30 != 0 || p.debounce_ms % 2 != 0 || sleep > 60 || !power_ok(sleep as u8, debounce) {
                     return Err("Sleep goes from 30 seconds to 30 minutes, click delay from 4 to 50 ms".into());
                 }
-                let mut d = fetch(ch, POWER)?;
+                let mut d = kept(raw, POWER)?;
                 (d[9], d[10]) = (sleep as u8, debounce);
                 let check = sum(&d[3..11]);
                 d[11..13].copy_from_slice(&check);
@@ -331,11 +452,12 @@ fn plan(ch: &mut dyn Channel, changes: &[Change]) -> Result<Vec<Vec<u8>>> {
             }
             Change::Polling { hz } => {
                 let code = RATES.iter().find(|r| r.1 == *hz).ok_or(format!("{hz} Hz is not available"))?.0;
-                let mut d = fetch(ch, POLLING)?;
+                let mut d = kept(raw, POLLING)?;
                 d[3] = code;
                 d[4] = !code;
                 polling = Some(d);
             }
+            Change::Macro { .. } => {}
             _ => return Err("This mouse has no such setting".into()),
         }
     }
@@ -347,13 +469,13 @@ fn plan(ch: &mut dyn Channel, changes: &[Change]) -> Result<Vec<Vec<u8>>> {
     Ok(dpi.into_iter().chain(polling).chain(power).chain(buttons.map(|d| to_write_order(&d))).collect())
 }
 
-fn send(ch: &mut dyn Channel, report: &[u8]) -> Result<()> {
+/// `before`: the report the mouse holds. Returns what it holds after that.
+fn send(ch: &mut dyn Channel, before: &[u8], report: &[u8]) -> Result<Vec<u8>> {
     let id = report[0];
     if !WRITABLE.contains(&id) || !intact(id, report) {
         return Err("Refused to send a damaged or unknown report".into());
     }
     let mut last = String::new();
-    let before = if id == BUTTONS { fetch(ch, id)? } else { vec![] };
     for _ in 0..3 {
         if let Err(e) = ch.set_feature(report) {
             last = e;
@@ -363,11 +485,11 @@ fn send(ch: &mut dyn Channel, report: &[u8]) -> Result<()> {
         ch.pause(Duration::from_millis(1000));
         let now = fetch(ch, id)?;
         if same(id, &now, report) {
-            return Ok(());
+            return Ok(now);
         }
         if id == BUTTONS && now[3..57] == report[3..57] && now != before {
             // This model uses one order for both. Put the table back as it was.
-            ch.set_feature(&before)?;
+            ch.set_feature(before)?;
             ch.pause(Duration::from_millis(1000));
             let undone = fetch(ch, id)? == before;
             return Err(if undone {
@@ -391,11 +513,29 @@ fn same(id: u8, a: &[u8], b: &[u8]) -> bool {
     }
 }
 
-pub fn apply(ch: &mut dyn Channel, changes: &[Change]) -> Result<()> {
-    for report in plan(ch, changes)? {
-        send(ch, &report)?;
+/// `now` comes from `refresh`. Returns what the mouse holds after the changes, as it was read back.
+pub fn apply(ch: &mut dyn Channel, now: &DeviceState, changes: &[Change]) -> Result<DeviceState> {
+    let mut raw = now.raw.clone();
+    let mut bodies = vec![];
+    for change in changes {
+        let Change::Macro { index, value } = change else { continue };
+        value.check(true)?;
+        let number = slot(*index)?;
+        let old = kept_macro(&raw, number)?;
+        bodies.push((number, macros::to_beken(value, &old)?, old));
     }
-    Ok(())
+    let reports = plan(&raw, changes)?;
+    for (number, body, old) in bodies {
+        write_macro(ch, number, &old, &body)?;
+        raw.insert(format!("macro{number}"), hex(&body));
+    }
+    for report in reports {
+        let old = kept(&raw, report[0])?;
+        if !same(report[0], &old, &report) {
+            raw.insert(name_of(report[0]), hex(&send(ch, &old, &report)?));
+        }
+    }
+    Ok(parse(raw))
 }
 
 pub fn restore(ch: &mut dyn Channel, saved: &DeviceState) -> Result<()> {
@@ -411,9 +551,17 @@ pub fn restore(ch: &mut dyn Channel, saved: &DeviceState) -> Result<()> {
         let report = unhex(text).filter(|r| intact(id, r)).ok_or("This backup is damaged")?;
         reports.push(if id == BUTTONS { to_write_order(&report) } else { report });
     }
+    // Before the buttons that play them. Backups from before macro support hold none.
+    for number in 1..=MACRO_SLOTS {
+        let Some(text) = saved.raw.get(&format!("macro{number}")) else { continue };
+        let body = unhex(text).filter(|b| b.len() == macros::BODY).ok_or("This backup is damaged")?;
+        let old = fetch_macro(ch, number, 4)?;
+        write_macro(ch, number, &old, &body)?;
+    }
     for report in reports {
-        if !same(report[0], &fetch(ch, report[0])?, &report) {
-            send(ch, &report)?;
+        let old = fetch(ch, report[0])?;
+        if !same(report[0], &old, &report) {
+            send(ch, &old, &report)?;
         }
     }
     Ok(())

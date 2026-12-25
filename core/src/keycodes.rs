@@ -8,6 +8,9 @@ pub struct KeyName {
     pub group: &'static str,
 }
 
+/// The key that plays the first macro.
+pub const MACRO: u16 = 0x7700;
+
 const LISTS: [(&str, u16, &str); 9] = [
     ("Letters", 0x04, "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z"),
     ("Numbers", 0x1e, "1 2 3 4 5 6 7 8 9 0"),
@@ -29,6 +32,8 @@ pub fn all() -> Vec<KeyName> {
     for (group, first, names) in LISTS {
         out.extend(names.split(' ').enumerate().map(|(i, n)| KeyName { code: first + i as u16, name: n.into(), group }));
     }
+    // Right for VIA 11 and newer, the ones whose macros Desktopus changes.
+    out.extend((0..16).map(|n| KeyName { code: MACRO + n, name: format!("Macro {}", n + 1), group: "Macros" }));
     // Hold for layer. This range is right for VIA 11 and 12.
     out.extend((0..4).map(|n| KeyName { code: 0x5220 + n, name: format!("Hold layer {n}"), group: "Special" }));
     out

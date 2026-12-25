@@ -49,3 +49,8 @@
 .chip { min-height: 30px; padding: 4px 12px; border-radius: 15px; background: var(--panel); font-size: 15px; font-weight: 600; }
 .chip.on { background: var(--accent); color: var(--on-accent); }
 .waiting .chips { display: none; }
+
+.recorder { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
+.recorder .chips { max-height: 180px; overflow: hidden auto; }
+.recorder .note { margin: 0; }
+.recorder .option.primary { background-color: var(--accent); }

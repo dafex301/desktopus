@@ -19,7 +19,8 @@
   ],
   "support": {
     "read_tested": true,
-    "write_tested": true
+    "write_tested": true,
+    "untried": ["macros"]
   },
   "keyboard": {
     "rows": 8,

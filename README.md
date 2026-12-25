@@ -82,13 +82,12 @@ that people can read, and is part of the next version.
 
 ## Planned
 
-1. Mouse and keyboard macros.
-2. Battery level of more keyboards. The Rainy 75 does not report it over 2.4 GHz
+1. Battery level of more keyboards. The Rainy 75 does not report it over 2.4 GHz
    with factory firmware.
-3. Controller macros, profile names and light colours.
-4. Fetching new device files from this repository when you ask for it.
-5. Named profiles that switch by program, and low battery alerts.
-6. A guided recorder for unknown devices: change one setting at a time in the
+2. Controller macros, profile names and light colours.
+3. Fetching new device files from this repository when you ask for it.
+4. Named profiles that switch by program.
+5. A guided recorder for unknown devices: change one setting at a time in the
    vendor app and Desktopus works out the command. The method comes from usb-rea.
 
 ## Build

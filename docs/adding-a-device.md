@@ -69,7 +69,7 @@ cargo test
 | `kind` | `mouse`, `keyboard` or `controller` |
 | `family` | `beken-1d57`, `via`, `8bitdo-ultimate-2-bt`, `8bitdo-ultimate-2-wireless`, `gamesir-cyclone-2` or `detect-only` |
 | `match` | USB ids. Add `model_byte`, `reported_id` or `shared_id` when several products share one, and `connection` (`USB`, `Bluetooth` or `2.4 GHz receiver`) when an id always means that |
-| `support` | `read_tested` and `write_tested`: true only after a check on the real device. `untried` lists parts nobody has tried: `dpi`, `stage_colors`, `polling`, `mouse_buttons`, `power`, `keys`, `lighting`, `lights`, `buttons`, `sticks`, `triggers`, `vibration`, `options`, `gyro`, `curves` |
+| `support` | `read_tested` and `write_tested`: true only after a check on the real device. `untried` lists parts nobody has tried: `dpi`, `stage_colors`, `polling`, `mouse_buttons`, `power`, `keys`, `lighting`, `lights`, `buttons`, `sticks`, `triggers`, `vibration`, `options`, `gyro`, `curves`, `macros` |
 | `keyboard` | Matrix size and key positions, in key widths. `special_keys` names the maker's own key codes |
 | `mouse_buttons` | Where each stored button sits on the drawing: `slot` and `place` (`left`, `right`, `wheel`, `wheel_up`, `wheel_down`, `top`, `side_front`, `side_back`) |
 | `controller` | How the drawing looks: `sticks` (`offset` or `symmetric`) and `labels` (`nintendo`, `xbox` or `playstation`) |

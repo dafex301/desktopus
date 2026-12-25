@@ -17,6 +17,16 @@ tauri-plugin-autostart = "2"
 # The same version as in the plugin, to find the entry of the old name.
 auto-launch = "0.6"
 
+# For the notification of a low battery.
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.6"
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+notify-rust = { version = "4", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+notify-rust = "4"
+
 [features]
 # Release builds need this; `cargo tauri build` turns it on by itself.
 custom-protocol = ["tauri/custom-protocol"]

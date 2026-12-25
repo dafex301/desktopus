@@ -73,10 +73,10 @@ jobs:
           cat "$RUNNER_TEMP/seen/output.txt"
           kill $!
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "files-${{ runner.os }}", path: out, if-no-files-found: error }
+        with: { name: "files-${{ runner.os }}", path: out, if-no-files-found: error, retention-days: 3 }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: runner.os == 'macOS'
-        with: { name: mac-screen, path: "${{ runner.temp }}/seen" }
+        with: { name: mac-screen, path: "${{ runner.temp }}/seen", retention-days: 3 }
   # On a fresh system, so that a library the package forgets to ask for is noticed.
   linux:
     needs: build
@@ -96,7 +96,7 @@ jobs:
           cat seen/output.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: linux-screen, path: seen }
+        with: { name: linux-screen, path: seen, retention-days: 3 }
   # Runs nothing from the packages. It signs a statement that these files were built here from this source.
   draft:
     if: github.ref_type == 'tag'

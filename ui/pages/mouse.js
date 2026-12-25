@@ -1,11 +1,13 @@
 // A mouse: pointer speed, buttons and power.
 import { snapDpi } from "./changes.js";
+import { list as macros } from "./macros.js";
 import { LIGHT_COLORS, choose, hold, steps, tab } from "./parts.js";
 
 const PLACES = { left: "Left button", right: "Right button", wheel: "Wheel press", side_front: "Side front", side_back: "Side back", top: "DPI button", wheel_up: "Wheel up", wheel_down: "Wheel down" };
 const ON_MODEL = new Set(["left", "right", "wheel", "side_front", "side_back", "top"]);
 const SHORTCUT = 0x11;
 const EMPTY = 0x3c;
+const PLAY = 0x12; // its key is the number of a macro, from 1
 export const HID_MODS = [["Ctrl", 1], ["Shift", 2], ["Alt", 4], ["Win", 8]];
 
 const chosen = (s) => { const { stages, active } = s.now().dpi; return stages[s.ui.stage]?.dpi != null ? s.ui.stage : active; };
@@ -53,7 +55,8 @@ export function rate(s) {
 }
 
 function buttons(s) {
-  const { buttons: list, actions } = s.now();
+  const now = s.now();
+  const { buttons: list, actions } = now;
   const placed = s.about?.mouse_buttons ?? [];
   const order = Object.keys(PLACES);
   const place = (b) => placed.find((m) => m.slot === b.slot)?.place;
@@ -62,15 +65,15 @@ function buttons(s) {
   const keys = [...s.names.values()].filter((n) => n.code >= 0x04 && n.code <= 0xa4).map((n) => ({ id: n.code, label: n.name, group: n.group }));
   return list.filter((b) => b.code !== EMPTY).sort((a, b) => rank(a) - rank(b)).map((b) => {
     const at = place(b);
-    const set = (part) => { const { code, modifier, key } = { ...b, ...part }; s.set({ type: "button", slot: b.slot, code, modifier: code === SHORTCUT ? modifier : 0, key: code === SHORTCUT ? key : 0 }); };
+    const set = (part) => { const { code, modifier, key } = { ...b, ...part }; s.set({ type: "button", slot: b.slot, code, modifier: code === SHORTCUT ? modifier : 0, key: code === SHORTCUT || code === PLAY ? key : 0 }); };
     const known = actions.some((a) => a.code === b.code);
     return { id: `button${b.slot}`, type: "mapping", label: PLACES[at] ?? `Button ${b.slot + 1}`, part: ON_MODEL.has(at) ? at : undefined, value: b.code, disabled,
       options: [...(known ? [] : [{ id: b.code, label: b.action }]), ...actions.map((a) => ({ id: a.code, label: a.name }))],
-      set: (code) => set(code === SHORTCUT ? { code, modifier: 1, key: 0x06 } : { code }),
+      set: (code) => set(code === SHORTCUT ? { code, modifier: 1, key: 0x06 } : code === PLAY ? { code, key: 1 } : { code }),
       items: b.code === SHORTCUT ? [
         { id: "hold", type: "actions", label: "Hold together", disabled, actions: hold(HID_MODS, (bit) => b.modifier & bit, (bit) => set({ modifier: b.modifier ^ bit })) },
         { id: "key", type: "select", label: "Key", value: b.key, options: keys.some((k) => k.id === b.key) ? keys : [{ id: b.key, label: "Choose a key" }, ...keys], disabled, set: (key) => set({ key }) },
-      ] : [] };
+      ] : b.code === PLAY && now.macros ? [{ id: "macro", type: "select", label: "Which one", value: b.key, options: macros(s).map((m) => ({ ...m, id: m.id + 1 })), disabled, set: (key) => set({ key }) }] : [] };
   });
 }
 

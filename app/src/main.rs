@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod battery;
 mod monitor;
 mod sound;
 mod startup;
@@ -42,12 +43,24 @@ async fn definition(app: AppHandle, id: String) -> Result<Option<Definition>> {
 }
 
 #[tauri::command]
-async fn read(app: AppHandle, window: WebviewWindow, key: String) -> Result<DeviceState> {
+async fn read(app: AppHandle, window: WebviewWindow, key: String, fresh: Option<bool>) -> Result<DeviceState> {
     // Reading takes seconds. Skip it when the user has moved on to another device in the same window.
     static LATEST: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];
     let latest = &LATEST[usize::from(window.label() == "tray")];
     let mine = latest.fetch_add(1, Ordering::SeqCst) + 1;
-    run(app, move |e| if latest.load(Ordering::SeqCst) == mine { e.read(&key) } else { Err("No longer needed".into()) }).await
+    let ask = move |e: &Engine| if fresh == Some(true) { e.read(&key) } else { e.read_gently(&key) };
+    run(app, move |e| if latest.load(Ordering::SeqCst) == mine { ask(e) } else { Err("No longer needed".into()) }).await
+}
+
+/// What a device held the last time, to show while the real answer is on its way.
+#[tauri::command]
+async fn last_state(app: AppHandle, key: String, definition: String) -> Result<Option<DeviceState>> {
+    run(app, move |e| Ok(e.last(&key, &definition))).await
+}
+
+#[tauri::command]
+async fn read_macros(app: AppHandle, key: String) -> Result<DeviceState> {
+    run(app, move |e| e.load_macros(&key)).await
 }
 
 #[tauri::command]
@@ -133,13 +146,19 @@ fn key_names() -> Vec<keycodes::KeyName> {
     keycodes::all()
 }
 
-/// Keeps the battery level in the tray tooltip. It only listens.
+/// Keeps the battery level in the tray tooltip and warns when it is low. It only listens.
 fn watch_battery(app: AppHandle) {
     std::thread::spawn(move || {
         let engine = Engine::new(Box::new(SystemBus), Store::system());
+        let mut low = battery::Low::default();
         loop {
-            let lines: Vec<String> =
-                engine.batteries().iter().map(|(name, b)| format!("{name}: {}%", b.percent)).collect();
+            let levels = engine.batteries();
+            for text in low.news(&levels) {
+                if battery::alerts() {
+                    battery::show(&text);
+                }
+            }
+            let lines: Vec<String> = levels.iter().map(|(name, b)| format!("{name}: {}%", b.percent)).collect();
             if let Some(tray) = app.tray_by_id("main") {
                 let text = if lines.is_empty() { "Desktopus".into() } else { lines.join("\n") };
                 let _ = tray.set_tooltip(Some(text));
@@ -166,8 +185,8 @@ fn main() {
         .on_permission_request(|_, kind| studio::permission(kind))
         .manage(monitor::system())
         .invoke_handler(tauri::generate_handler![
-            scan, definition, read, active_profile, watch_input, apply, backup, backups, restore, import_definition, save_report, key_names,
-            model_list, model_save, model_remove, startup::autostart, startup::set_autostart,
+            scan, definition, read, last_state, read_macros, active_profile, watch_input, apply, backup, backups, restore, import_definition, save_report, key_names,
+            model_list, model_save, model_remove, startup::autostart, startup::set_autostart, battery::battery_alerts, battery::set_battery_alerts,
             window::unsaved, window::open_device, window::take_open_device, window::window_theme, window::hide_tray, window::tray_ready,
             monitor::monitor_list, monitor::monitor_read, monitor::monitor_set, monitor::monitor_apply, monitor::monitor_restore,
             monitor::monitor_brightness_everywhere, monitor::monitor_scenes, monitor::monitor_scene, monitor::monitor_save_scene,

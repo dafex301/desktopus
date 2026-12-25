@@ -1,6 +1,6 @@
 //! Runs the whole engine against simulated devices built from bytes captured
 //! on real hardware. No device is needed.
-use desktopus_core::{definition, engine::Engine, hid::*, model::*, scan::Status, store::Store, Result};
+use desktopus_core::{definition, engine::Engine, hid::*, macros::{Macro, Step}, model::*, scan::Status, store::Store, Result};
 use std::sync::{Arc, Mutex};
 use std::{collections::BTreeMap, collections::VecDeque, time::Duration};
 
@@ -11,6 +11,13 @@ struct Sim {
     reports: BTreeMap<u8, Vec<u8>>,
     staged: Option<u8>,
     keymap: Vec<u8>,
+    /// VIA macros, all in one piece of memory.
+    macros: Vec<u8>,
+    /// The mouse's macros by number, as they are read, and which one was asked for.
+    plays: BTreeMap<u8, Vec<u8>>,
+    parts: Vec<Vec<u8>>,
+    asked: usize,
+    which: u8,
     /// Brightness, effect, speed, hue, saturation; then what was saved.
     lights: [u8; 5],
     saved_lights: Option<[u8; 5]>,
@@ -145,6 +152,18 @@ impl Channel for Chan {
                 r[3..3 + n].copy_from_slice(&s.lights[at..at + n]);
             }
             0x09 => s.saved_lights = Some(s.lights),
+            // As QMK answers a command it does not know.
+            0x0c..=0x0f if s.macros.is_empty() => r[0] = 0xff,
+            0x0c => r[1] = 16,
+            0x0d => r[1..3].copy_from_slice(&(s.macros.len() as u16).to_be_bytes()),
+            0x0e | 0x0f => {
+                let (at, n) = (u16::from_be_bytes([r[1], r[2]]) as usize, r[3] as usize);
+                assert!(n <= 28);
+                if r[0] == 0x0f && !s.ignore_writes {
+                    s.macros[at..at + n].copy_from_slice(&r[4..4 + n]);
+                }
+                r[4..4 + n].copy_from_slice(&s.macros[at..at + n]);
+            }
             c => panic!("unexpected VIA command {c:#x}"),
         }
         s.replies.push_back(r);
@@ -168,6 +187,21 @@ impl Channel for Chan {
         if d[0] == 0xa0 {
             assert_eq!(d.len(), 8);
             s.staged = Some(d[1]);
+            s.which = d[4];
+            s.asked += 1;
+        } else if d[0] == 9 {
+            assert_eq!((d.len(), d[1], d[3] as usize), (64, 64, s.parts.len()));
+            s.sent.push(d.to_vec());
+            s.parts.push(d.to_vec());
+            if s.parts.len() == 3 {
+                let parts = std::mem::take(&mut s.parts);
+                let body = [&parts[0][4..], &parts[1][4..], &parts[2][4..10]].concat();
+                let sum = |b: &[u8]| b.iter().map(|b| *b as u16).sum::<u16>();
+                assert_eq!(parts[2][10..12], sum(&body[..125]).to_be_bytes());
+                if !s.ignore_writes {
+                    s.plays.insert(d[2], [&[9, 64, d[2]], &body[..], &sum(&body).to_le_bytes()].concat());
+                }
+            }
         } else {
             assert!([4, 5, 6, 8].contains(&d[0]), "report {:#x} must never be written", d[0]);
             assert_eq!(d.len(), s.reports[&d[0]].len());
@@ -196,6 +230,10 @@ impl Channel for Chan {
             return Ok(vec![0xa0, 1, 0, 0, 0, 0, 0, 0]);
         }
         assert_eq!(s.staged, Some(id), "read without asking first");
+        if id == 9 {
+            // A mouse without macros answers with something else.
+            return Ok(s.plays.get(&s.which).cloned().unwrap_or(vec![0xff; len]));
+        }
         assert_eq!(len, s.reports[&id].len(), "length must be exact");
         Ok(s.reports[&id].clone())
     }
@@ -263,7 +301,10 @@ fn engine(sim: Sim, list: Vec<Interface>, test: &str) -> (Engine, Arc<Mutex<Sim>
     let home = std::env::temp_dir().join(format!("desktopus-test-{}-{test}", std::process::id()));
     let _ = std::fs::remove_dir_all(&home);
     let sim = Arc::new(Mutex::new(sim));
-    (Engine::new(Box::new(Fake(sim.clone(), list)), Store::new(home)), sim)
+    let mut e = Engine::new(Box::new(Fake(sim.clone(), list)), Store::new(home));
+    // Tests swap devices faster than a hand can.
+    e.trust = std::time::Duration::ZERO;
+    (e, sim)
 }
 
 fn mouse(model: u8, test: &str) -> (Engine, Arc<Mutex<Sim>>) {
@@ -504,7 +545,7 @@ fn remaps_a_key_and_restores_it() {
     let file = e.store.backups("320f:5088")[0].file.clone();
     let s = e.restore("320f:5088", &file, true).unwrap();
     assert_eq!(s.keymap.unwrap().layers[1][127], 0);
-    let allowed = [0x01, 0x05, 0x08, 0x11, 0x12];
+    let allowed = [0x01, 0x05, 0x08, 0x0c, 0x11, 0x12];
     assert!(sim.lock().unwrap().sent.iter().all(|p| allowed.contains(&p[1])));
 }
 
@@ -523,6 +564,135 @@ fn changes_lighting_saves_it_and_restores_it() {
     let first = e.store.backups("320f:5088").pop().unwrap();
     assert_eq!(e.restore("320f:5088", &first.file, true).unwrap().lighting, Some(old));
     assert_eq!(sim.lock().unwrap().saved_lights, Some([3, 4, 0, 7, 0]));
+}
+
+/// How many times the mouse was asked for a report. It stops moving for a moment each time.
+fn asked(sim: &Arc<Mutex<Sim>>) -> usize {
+    std::mem::take(&mut sim.lock().unwrap().asked)
+}
+
+#[test]
+fn a_known_mouse_is_left_alone() {
+    let (e, sim) = mouse(13, "gentle");
+    let first = e.read_gently(MOUSE).unwrap();
+    assert_eq!(asked(&sim), 5);
+    assert_eq!(e.read_gently(MOUSE).unwrap(), first);
+    assert_eq!(asked(&sim), 0, "opening its page again asks for nothing");
+
+    // Also after a restart of the app. A change reads its own part before and after, and nothing else.
+    let again = Engine::new(Box::new(Fake(sim.clone(), vec![iface(0x1d57, 0xfa60, 1, 2), iface(0x1d57, 0xfa60, 10, 0), iface(0x1d57, 0xfa60, 11, 0)])), Store::new(e.store.home().to_path_buf()));
+    assert_eq!(again.read_gently(MOUSE).unwrap(), first);
+    assert_eq!(again.last(MOUSE, "vortexseries-ignix-f7").unwrap().dpi, first.dpi);
+    let s = again.apply(MOUSE, &[Change::Polling { hz: 500 }], true).unwrap();
+    assert_eq!((s.polling.as_ref().unwrap().hz, asked(&sim)), (500, 2));
+    assert_eq!(again.read(MOUSE).unwrap(), s, "what is remembered is what the mouse holds");
+
+    // The mouse's own DPI button moved to another stage since then.
+    {
+        let sim = &mut *sim.lock().unwrap();
+        let d = sim.reports.get_mut(&4).unwrap();
+        d[24] = 1;
+        let check = d[3..50].iter().map(|b| *b as u16).sum::<u16>().to_be_bytes();
+        d[50..52].copy_from_slice(&check);
+    }
+    let s = again.apply(MOUSE, &[Change::DpiStage { index: 0, dpi: 850 }], true).unwrap();
+    assert_eq!(s.dpi.unwrap().active, 0, "the change is built on what the mouse holds now");
+
+    // A failed change leaves nothing to trust.
+    sim.lock().unwrap().ignore_writes = true;
+    assert!(again.apply(MOUSE, &[Change::Polling { hz: 250 }], true).is_err());
+    asked(&sim);
+    assert_eq!(again.read_gently(MOUSE).unwrap().polling.unwrap().hz, 500);
+    assert_eq!(asked(&sim), 5);
+}
+
+#[test]
+fn light_follows_a_slider_and_is_stored_once() {
+    let (e, sim) = keyboard(0x5088, "preview");
+    let old = e.read("320f:5088").unwrap().lighting.unwrap();
+    let light = |brightness| Lighting { brightness, ..old };
+    e.apply("320f:5088", &[Change::LightingPreview(light(1))], true).unwrap();
+    assert_eq!(e.store.backups("320f:5088")[0].state.lighting, Some(old));
+    sim.lock().unwrap().sent.clear();
+    let s = e.apply("320f:5088", &[Change::LightingPreview(light(2))], true).unwrap();
+    assert_eq!(s.lighting, Some(light(2)));
+    {
+        let sim = &mut *sim.lock().unwrap();
+        assert!(sim.sent.len() <= 5, "one change and one look at the light: {}", sim.sent.len());
+        assert!(sim.saved_lights.is_none(), "a preview is not stored");
+        // A Fn key on the keyboard changes the light behind the app's back.
+        sim.lights[1] = 0;
+    }
+    let s = e.apply("320f:5088", &[Change::Lighting(light(2))], true).unwrap();
+    let sim = sim.lock().unwrap();
+    assert_eq!((s.lighting, sim.saved_lights), (Some(light(2)), Some(sim.lights)));
+}
+
+fn play(key: u8) -> Macro {
+    Macro { steps: vec![Step::Down { key: 0xe0 }, Step::Wait { ms: 20 }, Step::Down { key }, Step::Wait { ms: 20 }, Step::Up { key }, Step::Wait { ms: 20 }, Step::Up { key: 0xe0 }, Step::Wait { ms: 10 }], times: 1, ..Default::default() }
+}
+
+#[test]
+fn stores_keyboard_macros_and_restores_them() {
+    let (e, sim) = keyboard(0x5088, "macros");
+    assert!(e.load_macros("320f:5088").is_err(), "a keyboard without macros shows none");
+    assert!(e.apply("320f:5088", &[Change::Macro { index: 0, value: play(6) }], true).is_err());
+
+    let mut old = b"hello\0\0\x01\x01\x04\0".to_vec();
+    old.resize(100, 0);
+    sim.lock().unwrap().macros = old.clone();
+    assert!(e.read("320f:5088").unwrap().macros_unread);
+    let m = e.load_macros("320f:5088").unwrap().macros.unwrap();
+    assert_eq!((m.slots.len(), &m.slots[0].steps[..]), (16, &[Step::Text { text: "hello".into() }][..]));
+    sim.lock().unwrap().sent.clear();
+
+    let new = Macro { times: 0, ..play(6) };
+    let s = e.apply("320f:5088", &[Change::Macro { index: 1, value: new.clone() }, Change::Key { layer: 0, row: 0, col: 3, code: 0x7701 }], true).unwrap();
+    let after = s.macros.unwrap();
+    let first = e.store.backups("320f:5088").remove(0);
+    assert_eq!((&after.slots[0], &after.slots[1], &after.slots[2]), (&m.slots[0], &new, &m.slots[2]), "the others stay");
+    assert_eq!(s.keymap.unwrap().layers[0][3], 0x7701);
+    {
+        let sim = sim.lock().unwrap();
+        let writes: Vec<_> = sim.sent.iter().filter(|p| p[1] == 0x0f).collect();
+        assert_eq!((&writes[0][2..6], &writes.last().unwrap()[2..6]), (&[0, 99, 1, 0xff][..], &[0, 99, 1, 0][..]), "locked first, opened last");
+        assert!(sim.sent.iter().all(|p| p[1] != 0x10 && p[1] != 0x06 && p[1] != 0x0b), "no reset command");
+    }
+    let too_long = Macro { steps: vec![Step::Text { text: "x".repeat(100) }], ..Default::default() };
+    assert!(e.apply("320f:5088", &[Change::Macro { index: 2, value: too_long }], true).unwrap_err().contains("room"));
+
+    e.restore("320f:5088", &first.file, true).unwrap();
+    assert_eq!(sim.lock().unwrap().macros, old);
+
+    sim.lock().unwrap().ignore_writes = true;
+    assert!(e.apply("320f:5088", &[Change::Macro { index: 1, value: new }], true).unwrap_err().contains("kept"));
+}
+
+#[test]
+fn stores_mouse_macros_and_restores_them() {
+    let (e, sim) = mouse(13, "macros");
+    let s = e.read(MOUSE).unwrap();
+    assert!(s.macros.is_none() && s.macros_unread && s.actions.iter().all(|a| a.name != "Macro"));
+    assert!(e.load_macros(MOUSE).unwrap_err().contains("leaves them alone"));
+    let bind = Change::Button { slot: 5, code: 0x12, modifier: 0, key: 2 };
+    for change in [bind.clone(), Change::Macro { index: 1, value: play(6) }] {
+        assert!(e.apply(MOUSE, &[change], true).unwrap_err().contains("Read the macros"));
+    }
+    assert!(sim.lock().unwrap().sent.is_empty(), "what cannot be read is never written");
+
+    let empty: BTreeMap<u8, Vec<u8>> = (1..=3).map(|n| (n, [&[9, 64, n][..], &[0; 128]].concat())).collect();
+    sim.lock().unwrap().plays = empty.clone();
+    e.load_macros(MOUSE).unwrap();
+    let s = e.apply(MOUSE, &[Change::Macro { index: 1, value: play(6) }, bind], true).unwrap();
+    assert_eq!(s.macros.unwrap().slots, [Macro::default(), play(6), Macro::default()]);
+    let b = s.buttons.iter().find(|b| b.slot == 5).unwrap();
+    assert_eq!((b.action.as_str(), b.key), ("Macro", 2));
+    assert!(e.apply(MOUSE, &[Change::Button { slot: 5, code: 0x12, modifier: 0, key: 4 }], true).is_err());
+    assert!(e.apply(MOUSE, &[Change::Macro { index: 3, value: play(6) }], true).is_err());
+
+    let before = e.store.backups(MOUSE).into_iter().find(|b| b.state.macros.as_ref().is_some_and(|m| m.slots[1].steps.is_empty()));
+    e.restore(MOUSE, &before.unwrap().file, true).unwrap();
+    assert_eq!(sim.lock().unwrap().plays, empty);
 }
 
 const PAD: &str = "2dc8:310b";

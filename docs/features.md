@@ -39,6 +39,8 @@ reach monitors that are part of the desktop.
 - Mouse: a drawing where you pick a button and choose its job, DPI stages with colours, polling rate,
   sleep time, click delay and battery.
 - Keyboard: remaps any key on every layer, including combinations such as Ctrl+C and the maker's own keys. Rainy 75: lighting with ready-made looks, plus your own.
+- Macros: record keys, with your own pauses if you like, and give them to a mouse button or a key. They are stored in the device, so they work without Desktopus.
+  For Ignix F7 and similar mice (3 macros) and VIA keyboards from protocol 11 (16 macros, also text). Tested on simulated devices, not yet tried on real ones.
 - Controller: a drawing that lights up what you press and moves its sticks live, three profiles with button mapping (including the four extra buttons), stick and
   trigger range, vibration, swap and invert options, motion control and light modes.
 - Monitors: brightness (also for all monitors at once), contrast, sharpness, colour preset, red, green and blue, volume, mute and input,
@@ -50,7 +52,9 @@ reach monitors that are part of the desktop.
   standard settings, such as exposure, focus and white balance.
 - Microphone: level, mute and meter, and effects in OBS Studio: noise suppression, noise gate, equalizer, compressor, gain and limiter.
 - Shows the battery of connected Bluetooth devices when Windows knows it.
-- Saves a backup before the first change, and again when the last one is older than 10 minutes. Reads every change back, and can restore a backup.
+- Tells you once when the battery of a mouse or Bluetooth device is at 20%, while it runs in the tray. You can switch this off in Settings.
+- Remembers the settings of a mouse, because many mice stop moving for a moment while they are read. "Read it again" under "About this device" asks the mouse.
+- Saves a backup before the first change, before each change of a macro, and again when the last one is older than 10 minutes. Reads every change back, and can restore a backup.
 - Imports device files, including existing VIA keyboard files.
 - Saves a report for an unknown device so support can be added.
 - Closing the window keeps it in the tray. The tray menu can start it at login.

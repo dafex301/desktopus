@@ -1,14 +1,15 @@
 // Mice, keyboards and controllers: everything that `scan` finds.
 import { back, createQueue, equal, isAway, put } from "./changes.js";
 import * as keyboard from "./keyboard.js";
+import * as macros from "./macros.js";
 import * as mouse from "./mouse.js";
 import * as pad from "./pad.js";
 import * as settings from "./settings.js";
 import { live, tab } from "./parts.js";
 
-const PAGES = [mouse, keyboard, pad];
+const PAGES = [mouse, keyboard, macros, pad];
 const FEATURES = { dpi: "DPI", polling: "polling rate", stage_colors: "DPI lights", mouse_buttons: "buttons", power: "power", keys: "keys", lighting: "lighting", lights: "lights",
-  buttons: "buttons", sticks: "sticks", triggers: "triggers", vibration: "vibration", options: "swap and invert", gyro: "motion", curves: "stick response", settings: "the settings by group" };
+  buttons: "buttons", sticks: "sticks", triggers: "triggers", vibration: "vibration", options: "swap and invert", gyro: "motion", curves: "stick response", macros: "macros", settings: "the settings by group" };
 const WAKE = { keyboard: "Press any key on it", controller: "Press Home on it" };
 /** How many buttons a controller of this family has, before it was read. */
 const BUTTONS = { "8bitdo-ultimate-2-bt": 22, "8bitdo-ultimate-2-wireless": 22, "gamesir-cyclone-2": 20 };
@@ -57,7 +58,7 @@ export function create(app) {
   };
   // The window hides instead of closing while this is on.
   const tellUnsaved = () => {
-    const on = [...sessions.values()].some((s) => s.queue.busy);
+    const on = [...sessions.values()].some((s) => s.queue.busy || s.fleeting);
     if (on !== unsaved) invoke("unsaved", { on: (unsaved = on) });
   };
 
@@ -97,7 +98,8 @@ export function create(app) {
       can: (feature) => !!s.state && s.writable && !s.state.locked?.includes(feature) && s.tested(feature),
       set(...changes) {
         s.touched = true;
-        for (const c of changes) s.queue.set(c, equal(put(s.state, c), s.state));
+        // The mouse can move to another stage with its own button, so that one is always sent.
+        for (const c of changes) s.queue.set(c, c.type !== "active_stage" && equal(put(s.state, c), s.state));
       },
       undo(test) {
         if (!s.writable) return null;
@@ -106,12 +108,28 @@ export function create(app) {
       },
       redraw() { now = differs = null; s.view?.redraw(); },
       goTo(id, item) { s.redraw(); s.view?.goTab?.(id); if (item) s.view?.pick?.(item); },
-      load: () => read(s),
+      load: () => read(s, true),
       allow(on) { localStorage.setItem(`untested:${s.d.definition}`, on ? "yes" : "no"); s.redraw(); },
     };
+    // A light follows the slider without being stored. Once it rests, it is stored a single time.
+    s.store = () => {
+      clearTimeout(s.fleeting);
+      if (!s.fleeting) return;
+      [s.fleeting, s.lasting] = [null, true];
+      if (s.state?.lighting) s.queue.set({ type: "lighting", ...s.now().lighting });
+    };
     s.queue = createQueue({
+      soon: (c) => c.type === "lighting",
       async write(changes, again) {
         if (again) await check(s);
+        const lasting = s.lasting;
+        s.lasting = false;
+        if (!lasting && changes.some((c) => c.type === "lighting")) {
+          clearTimeout(s.fleeting);
+          s.fleeting = setTimeout(s.store, 900);
+          s.fleeting.unref?.();
+          changes = changes.map((c) => (c.type === "lighting" ? { ...c, type: "lighting_preview" } : c));
+        }
         return invoke("apply", { key, changes, definition: s.d.definition, acceptUntested: allowed() });
       },
       done(got) { s.state = got; },
@@ -162,13 +180,18 @@ export function create(app) {
   }
 
   /** Reads the settings. Wireless devices sleep, so it keeps asking for a while. */
-  async function read(s) {
+  async function read(s, fresh = false) {
     const mine = ++s.visit;
     [s.problem, s.gaveUp] = [null, false];
+    if (!s.state && s.d.definition) {
+      const last = await invoke("last_state", { key: s.d.key, definition: s.d.definition }).catch(() => null);
+      if (mine !== s.visit) return;
+      if (last && !s.state) s.state = s.base = last;
+    }
     s.redraw();
     for (let i = 0; i < 40; i++) {
       try {
-        const got = await invoke("read", { key: s.d.key });
+        const got = await invoke("read", { key: s.d.key, fresh });
         if (mine !== s.visit) return;
         // A write that runs now brings newer values itself.
         if (!s.queue.writing) s.state = got;
@@ -198,6 +221,7 @@ export function create(app) {
       state?.firmware && { id: "firmware", type: "text", label: "Firmware", value: state.firmware },
       { id: "usb", type: "text", label: "USB id", value: d.key },
       state && s.writable && !sure && { id: "allow", type: "toggle", label: "Allow what nobody has tried", value: allowedBy(d), set: (on) => s.allow(on) },
+      state && ["beken-1d57", "via"].includes(s.about?.family) && { id: "again", type: "actions", actions: [{ label: "Read it again", run: () => read(s, true) }] },
       d.hint && { id: "hint", type: "note", text: d.hint },
       d.kind === "controller" && (s.about?.controller ?? d.look)?.labels === "nintendo" && { id: "names", type: "note", text: "Computers use Xbox names, so A and B can look swapped." },
       ...report(s),
@@ -306,7 +330,8 @@ export function create(app) {
             save: () => invoke("backup", { key: d.key }),
             restore: async (id) => {
               s.state = await s.queue.alone(() => invoke("restore", { key: d.key, file: id, definition: s.d.definition, acceptUntested: allowedBy(s.d) }));
-              s.touched = true;
+              clearTimeout(s.fleeting);
+              [s.fleeting, s.touched] = [null, true];
               s.redraw();
             },
           };
@@ -314,6 +339,7 @@ export function create(app) {
         /** What still waits is written now, or as soon as the device wakes up. `unsaved` stays on until then. */
         close() {
           s.visit++;
+          s.store();
           if (s.view === view) s.view = null;
           if (watch && watched === s) { watched = null; invoke("watch_input", { on: false }); }
           return s.queue.flush();

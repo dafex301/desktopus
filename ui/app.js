@@ -363,6 +363,7 @@ async function loadModels() {
 }
 async function drawSettings() {
   const start = await invoke("autostart").catch(() => null);
+  const alerts = await invoke("battery_alerts").catch(() => null);
   const models = userModels();
   const chosen = JSON.parse(localStorage.getItem("models:for") ?? "{}");
   const redo = async () => { await desk.dress(); for (const n of nodes.values()) n.painted = null; drawGrid(); drawSettings(); };
@@ -370,6 +371,7 @@ async function drawSettings() {
   const items = [
     { id: "mode", type: "segmented", label: "Appearance", value: mode() ?? "", options: [{ id: "", label: "Like the system" }, { id: "light", label: "Light" }, { id: "dark", label: "Dark" }], set: (v) => { setMode(v); drawSettings(); } },
     start !== null && { id: "start", type: "toggle", label: "Start when I sign in", value: start, set: async (on) => { await invoke("set_autostart", { on }).catch((e) => toast(String(e))); drawSettings(); } },
+    alerts !== null && { id: "battery", type: "toggle", label: "Tell me when a battery is low", note: "At 20%, for mice and Bluetooth devices, while Desktopus runs in the tray.", value: alerts, set: async (on) => { await invoke("set_battery_alerts", { on }).catch((e) => toast(String(e))); drawSettings(); } },
     { id: "device", type: "file", label: "Add support for a device", note: "A device file tells Desktopus how to talk to a mouse, keyboard or controller.", accept: ".json", action: "Open a device file", run: async (f) => {
       try { const def = await invoke("import_definition", { text: await f.text() }); toast(`Added ${def.name}`); await refresh(); } catch (e) { toast(String(e)); }
     } },
