@@ -85,5 +85,6 @@ A device without its own 3D model shows a plain body. To make one, follow
 - Try unknown command numbers on a real device. Many are writes.
 - Write bytes you do not understand. Read, change what you know, send the rest back.
 - Put serial numbers, Bluetooth addresses, user names or file paths in a device file, test or issue.
-- Put code, links, logos or photos of others in a 3D model.
+- Put code, links, logos or photos of others in a 3D model. The one place for a mark is `ui/brands.js`: marks without copyright, with
+  their source, shown only on the screen of a connected monitor of that brand.
 - Publish, push or open a pull request without the user's yes.

@@ -10,13 +10,13 @@ Start with **Scan again**. What you do next depends on the status Desktopus show
 ## "Needs its key layout"
 
 The keyboard supports VIA. Get its VIA JSON file, usually from the maker's
-support page, and choose **Import device file**. That is all.
+support page, and open it under **Settings > Open a file**. That is all.
 
 ## "Read only"
 
 Desktopus knows the mouse protocol but not your model. The device is shown as
 "Mouse model N". Copy `core/devices/vortexseries-ignix-f7.json`, change `id`,
-`name` and `vendor`, and set `model_byte` to N. Import the file to try it.
+`name` and `vendor`, and set `model_byte` to N. Open the file under **Settings > Open a file** to try it.
 
 DPI codes depend on the sensor. The built-in table is for the PAW3311. If the
 DPI values Desktopus shows do not match the vendor app, **do not change anything**
@@ -48,6 +48,12 @@ more data file, which an AI assistant can make from your photos:
 [adding-a-3d-model.md](adding-a-3d-model.md).
 
 ## Share it
+
+**As a file, right away.** Open the device in Desktopus and choose **Share this device as a file** at the bottom. The file in your
+Downloads folder holds the device and its 3D model. Others open it under **Add device > Open a shared file**. It holds data only and
+counts as untested on their side until they allow changes.
+
+**With everybody, as part of the app:**
 
 1. Save the file as `core/devices/<id>.json`. The build picks it up by itself.
 2. Set `read_tested` and `write_tested` only for what you tried on your own

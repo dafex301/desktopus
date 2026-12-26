@@ -45,7 +45,7 @@ h1 { font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1.2
 .picks .battery { display: none; }
 .picks .card > i { right: 12px; top: 12px; width: 36px; height: 36px; }
 .picks .card > i svg { width: 18px; height: 18px; }
-#add footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; color: var(--text-muted); font-size: 15px; }
+#add footer { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 16px; margin-top: 18px; color: var(--text-muted); font-size: 15px; }
 #add footer .option { flex: none; padding: 0 18px; color: var(--text); }
 .empty { grid-column: 1 / -1; display: grid; justify-items: center; gap: 16px; padding: 12vh 20px; text-align: center; }
 .empty h2 { font-size: 44px; font-weight: 600; letter-spacing: -.04em; line-height: 1.1; }

@@ -297,7 +297,7 @@ export function create(app) {
       return last.map((m) => {
         const id = `monitor:${m.key}`;
         infos.set(id, m);
-        return { id, kind: "monitor", name: m.name, maker: "", connection: about(m), battery: null, connected: true, quiet: false, model3d: modelOf("monitor", m.name) };
+        return { id, kind: "monitor", name: m.name, maker: m.maker ?? "", words: m.maker || (m.built_in ? "" : m.name), connection: about(m), battery: null, connected: true, quiet: false, model3d: modelOf("monitor", m.name) };
       });
     },
     open,

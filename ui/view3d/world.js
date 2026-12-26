@@ -121,12 +121,12 @@ function settle(made, look) {
 
 async function make(look) {
   await pause();
-  const about = { keys: look.keys, labels: look.labels, sticks: look.sticks, buttons: look.buttons };
-  // The print on keys is painted once, so its font has to be there.
-  if (look.kind === "keyboard") await document.fonts?.load("600 40px Onest").catch(() => {});
+  const about = { keys: look.keys, labels: look.labels, sticks: look.sticks, buttons: look.buttons, words: look.words };
+  // The print on keys and the words on a screen are painted once, so their font has to be there.
+  if (look.kind === "keyboard" || look.words) await document.fonts?.load("600 40px Onest").catch(() => {});
   if (!look.exact) return settle(await build(look.kind, about), look);
   // Quick to make, so not worth keeping.
-  if (!EXACT[look.kind]) return settle((await import("./desk.js")).build({ model: look.model, finish: look.choice }), look);
+  if (!EXACT[look.kind]) return settle((await import("./desk.js")).build({ model: look.model, finish: look.choice, words: look.words }), look);
   const file = { controller: "pad" }[look.kind] ?? look.kind;
   const module = await import(`./${file}.js`);
   const sources = [`./${file}.js`, "./shape.js"].map((f) => new URL(f, import.meta.url).href);

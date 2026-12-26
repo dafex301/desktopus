@@ -76,7 +76,7 @@ export function create(app) {
     const look = about?.controller ?? d.look;
     return {
       id: d.key, kind: kindOf(d), name: d.name, maker: d.vendor, connection: connection(d, about?.family), battery: d.battery ?? state?.battery ?? null,
-      connected: true, quiet: d.status === "unknown", model3d: about?.model3d ?? null,
+      connected: true, quiet: d.status === "unknown", definition: d.definition, model3d: about?.model3d ?? null,
       model: { keys: about?.keyboard?.keys, labels: look?.labels, sticks: look?.sticks, buttons: state?.controller?.button_names.length ?? BUTTONS[about?.family] },
     };
   };

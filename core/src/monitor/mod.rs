@@ -31,6 +31,8 @@ pub struct Info {
     /// Stays the same while the monitor stays on the same port. Holds no serial number.
     pub key: String,
     pub name: String,
+    /// The brand on the front, when it is a known one.
+    pub maker: String,
     pub connection: String,
     pub hdr: bool,
     /// A laptop panel. It has brightness only.

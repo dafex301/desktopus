@@ -4,7 +4,8 @@ import { el, icon } from "./dom.js";
 import { appTheme, deviceTheme, wear } from "./theme.js";
 import { draw } from "./controls.js";
 import { sources } from "./devices.js";
-import { cards, viewer } from "./view3d/viewer.js";
+import { cards, modelFile, shippedModel, viewer } from "./view3d/viewer.js";
+import { chain, MOST, nameKey, pack, same, unpack } from "./share.js";
 
 const $ = (id) => document.getElementById(id);
 const WIDE = new Set(["keyboard", "tablet"]);
@@ -103,8 +104,9 @@ const empty = () => el("div", { class: "empty" }, el("h2", {}, "Connect your fir
 // What was found but is not on the grid, behind the card with the plus.
 const picks = el("div", { class: "picks" });
 const noPicks = el("p", { class: "none" });
+const picker = el("input", { type: "file", accept: ".json", hidden: true, ariaLabel: "Open a shared file", onchange: async () => { const [f] = picker.files; picker.value = ""; if (f && await openFile(f)) $("add").close(); } });
 $("add").append(el("header", {}, el("h2", {}, "Add device"), round("close", "Close", () => $("add").close())), noPicks, picks,
-  el("footer", {}, el("p", {}, "Not here? Plug it in, wake it up or pair it over Bluetooth."), el("button", { class: "option", onclick: async () => { await refresh(); drawPicks(); } }, "Look again")));
+  el("footer", {}, el("p", {}, "Not here? Plug it in, wake it up or pair it over Bluetooth."), picker, el("button", { class: "option", onclick: () => picker.click() }, "Open a shared file"), el("button", { class: "option", onclick: async () => { await refresh(); drawPicks(); } }, "Look again")));
 $("add").onclick = (e) => { if (e.target === $("add")) $("add").close(); };
 function drawPicks() {
   const list = desk.others;
@@ -281,6 +283,7 @@ function drawScreen() {
   }
 
   const foot = [round("trash", `Remove ${d.name}`, remove)];
+  if (d.connected) foot.push(round("share", "Share this device as a file", share));
   if (page.backups) foot.push(round("history", "Backups", backups));
   if (open.history) foot.push(el("button", { class: "option", onclick: () => { open.history = null; drawScreen(); } }, "Back to settings"));
   else if (tab?.reset) foot.push(el("button", { class: "option", disabled: !!tab.reset.disabled, onclick: () => tab.reset.run() }, tab.reset.label));
@@ -361,6 +364,53 @@ async function loadModels() {
   const list = await invoke("model_list");
   localStorage.setItem("models:user", JSON.stringify(Object.fromEntries(list.map((m) => [m.id, JSON.parse(m.text)]))));
 }
+// Models that came in a shared file find their device by its name, also when it is plugged in later.
+const named = () => JSON.parse(localStorage.getItem("models:name") ?? "{}");
+const unname = (id) => localStorage.setItem("models:name", JSON.stringify(Object.fromEntries(Object.entries(named()).filter(([, v]) => v !== id))));
+
+/** Any file Desktopus can take. Everything is checked before the first part of it is kept. */
+async function openFile(f) {
+  try {
+    if (f.size > MOST) throw new Error("The file is too large.");
+    const { name, kind, definition, models } = unpack(await f.text());
+    const { check, load } = await import("./view3d/model.js");
+    for (const m of models) { const wrong = check(m); if (wrong.length) throw new Error(`Its 3D model cannot be used: ${wrong[0]}`); }
+    const of = (id) => models.find((m) => m.id === id) ?? modelFile(id);
+    if (models.length) await load(models[0].id, of, kind);
+    // A model the user already has under this name, but another one, is not replaced without a word.
+    const own = userModels();
+    const fresh = [];
+    for (const m of models) {
+      if (same(await shippedModel(m.id), m) || (Object.hasOwn(own, m.id) && same(own[m.id], m))) continue;
+      if (Object.hasOwn(own, m.id) && name) throw new Error(`You already have another 3D model called ${m.id}. Remove it in the settings first.`);
+      fresh.push(m);
+    }
+    const def = definition && await invoke("import_definition", { text: JSON.stringify(definition) });
+    for (const m of fresh) await invoke("model_save", { id: m.id, text: JSON.stringify(m) });
+    if (fresh.length) await loadModels();
+    if (models.length && name && def?.model3d !== models[0].id) localStorage.setItem("models:name", JSON.stringify({ ...named(), [nameKey({ kind, name })]: models[0].id }));
+    await refresh();
+    for (const n of nodes.values()) n.painted = null;
+    drawGrid();
+    const title = name ?? def?.name;
+    const here = title && desk.shown.some((d) => nameKey(d) === nameKey({ kind, name: title }));
+    toast(title ? (here ? `Added ${title}` : `Added ${title}. It appears when you connect it.`) : "Model added. Choose its device in the settings.");
+    return true;
+  } catch (e) { toast(String(e?.message ?? e)); return false; }
+}
+
+/** The open device as one file in the Downloads folder. */
+async function share() {
+  const { device } = open;
+  try {
+    const about = device.definition && !device.definition.startsWith("perihub-") ? await invoke("definition", { id: device.definition }) : null;
+    const look = desk.look(device);
+    const models = look.exact ? await chain(look.model.id, modelFile, device.kind) : [];
+    const file = await invoke("save_share", { name: device.name, text: pack(device, about, models) });
+    toast(`Saved in Downloads as ${file}. Anyone can open it in Desktopus.`);
+  } catch (e) { toast(String(e?.message ?? e)); }
+}
+
 async function drawSettings() {
   const start = await invoke("autostart").catch(() => null);
   const alerts = await invoke("battery_alerts").catch(() => null);
@@ -372,25 +422,10 @@ async function drawSettings() {
     { id: "mode", type: "segmented", label: "Appearance", value: mode() ?? "", options: [{ id: "", label: "Like the system" }, { id: "light", label: "Light" }, { id: "dark", label: "Dark" }], set: (v) => { setMode(v); drawSettings(); } },
     start !== null && { id: "start", type: "toggle", label: "Start when I sign in", value: start, set: async (on) => { await invoke("set_autostart", { on }).catch((e) => toast(String(e))); drawSettings(); } },
     alerts !== null && { id: "battery", type: "toggle", label: "Tell me when a battery is low", note: "At 20%, for mice and Bluetooth devices, while Desktopus runs in the tray.", value: alerts, set: async (on) => { await invoke("set_battery_alerts", { on }).catch((e) => toast(String(e))); drawSettings(); } },
-    { id: "device", type: "file", label: "Add support for a device", note: "A device file tells Desktopus how to talk to a mouse, keyboard or controller.", accept: ".json", action: "Open a device file", run: async (f) => {
-      try { const def = await invoke("import_definition", { text: await f.text() }); toast(`Added ${def.name}`); await refresh(); } catch (e) { toast(String(e)); }
-    } },
-    { id: "model", type: "file", label: "Add a 3D model", note: "Devices without a model of their own show a generic one.", accept: ".json", action: "Open a model file", run: async (f) => {
-      try {
-        const text = await f.text();
-        const file = JSON.parse(text);
-        const { check } = await import("./view3d/model.js");
-        const wrong = check(file);
-        if (wrong.length) throw new Error(wrong[0]);
-        await invoke("model_save", { id: file.id, text });
-        await loadModels();
-        toast("Model added");
-        await redo();
-      } catch (e) { toast(`This model cannot be used: ${e?.message ?? e}`); }
-    } },
-    ...Object.values(models).map((m) => ({ id: `model-${m.id}`, type: "select", label: m.id, value: Object.keys(chosen).find((id) => chosen[id] === m.id) ?? "", options: [{ id: "", label: "Not used" }, ...desk.shown.filter((d) => d.kind === m.kind).map((d) => ({ id: d.id, label: d.name }))],
-      set: async (id) => { for (const [k, v] of Object.entries(chosen)) if (v === m.id) delete chosen[k]; await use(id, id && m.id); },
-      items: [{ id: "drop", type: "actions", actions: [{ label: "Remove this model", run: async () => { for (const [k, v] of Object.entries(chosen)) if (v === m.id) delete chosen[k]; localStorage.setItem("models:for", JSON.stringify(chosen)); await invoke("model_remove", { id: m.id }); await loadModels(); await redo(); } }] }] })),
+    { id: "device", type: "file", label: "Open a file", note: "A device somebody shared, a device file, a VIA key layout or a 3D model.", accept: ".json", action: "Open a file", run: async (f) => { await openFile(f); drawSettings(); } },
+    ...Object.values(models).map((m) => ({ id: `model-${m.id}`, type: "select", label: m.id, value: Object.keys(chosen).find((id) => chosen[id] === m.id) ?? desk.shown.find((d) => named()[nameKey(d)] === m.id)?.id ?? "", options: [{ id: "", label: "Not used" }, ...desk.shown.filter((d) => d.kind === m.kind).map((d) => ({ id: d.id, label: d.name }))],
+      set: async (id) => { for (const [k, v] of Object.entries(chosen)) if (v === m.id) delete chosen[k]; unname(m.id); await use(id, id && m.id); },
+      items: [{ id: "drop", type: "actions", actions: [{ label: "Remove this model", run: async () => { for (const [k, v] of Object.entries(chosen)) if (v === m.id) delete chosen[k]; localStorage.setItem("models:for", JSON.stringify(chosen)); unname(m.id); await invoke("model_remove", { id: m.id }); await loadModels(); await redo(); } }] }] })),
   ];
   draw($("settings").querySelector(".items"), items);
 }

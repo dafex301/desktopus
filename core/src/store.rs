@@ -90,6 +90,10 @@ impl Store {
 
     pub fn import(&self, text: &str) -> Result<Definition> {
         let def = definition::import(text)?;
+        // The app already has this very device: a copy would only hide what was tested on it.
+        if let Some(own) = built_in().into_iter().find(|d| Definition { support: Default::default(), ..d.clone() } == def) {
+            return Ok(own);
+        }
         // The id is limited to a-z, 0-9 and dashes, so it is a safe file name.
         write(&self.home.join("devices").join(format!("{}.json", def.id)), &def)?;
         Ok(def)
@@ -225,6 +229,25 @@ fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Writes a shared device as `<name>.desktopus.json`, or with a number behind it when that is taken.
+pub fn save_share(dir: &Path, name: &str, text: &str) -> Result<String> {
+    if text.len() > 1_500_000 {
+        return Err("This device is too large to share".into());
+    }
+    let slug: String = name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).take(60).collect();
+    let slug = slug.split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
+    let slug = if slug.is_empty() { "device".into() } else { slug };
+    for n in 1..1000 {
+        let file = if n == 1 { format!("{slug}.desktopus.json") } else { format!("{slug}-{n}.desktopus.json") };
+        match fs::OpenOptions::new().write(true).create_new(true).open(dir.join(&file)) {
+            Ok(mut f) => return std::io::Write::write_all(&mut f, text.as_bytes()).map(|_| file).map_err(|e| e.to_string()),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(format!("Could not save the file: {e}")),
+        }
+    }
+    Err("There are too many files with this name".into())
+}
+
 pub(crate) fn write<T: Serialize>(path: &Path, value: &T) -> Result<()> {
     write_text(path, &serde_json::to_string_pretty(value).map_err(|e| e.to_string())?)
 }
@@ -311,6 +334,29 @@ mod tests {
         fs::write(data.join(format!("Desktopus.copy-{}", std::process::id())), "").unwrap();
         assert_eq!(moved_in(&data), data.join("Setel"));
         assert!(!data.join("Desktopus").exists());
+    }
+
+    #[test]
+    fn a_shared_device_never_replaces_a_file() {
+        let dir = folder("share");
+        fs::create_dir_all(&dir).unwrap();
+        assert_eq!(save_share(&dir, "../My Mouse (2)", "a").unwrap(), "my-mouse-2.desktopus.json");
+        assert_eq!(save_share(&dir, "My Mouse 2", "b").unwrap(), "my-mouse-2-2.desktopus.json");
+        assert_eq!(save_share(&dir, "...", "c").unwrap(), "device.desktopus.json");
+        assert_eq!(fs::read_to_string(dir.join("my-mouse-2.desktopus.json")).unwrap(), "a");
+    }
+
+    #[test]
+    fn a_built_in_device_from_a_file_stays_tested() {
+        let store = Store::new(folder("same"));
+        let own = built_in().into_iter().find(|d| d.id == "wobkey-rainy-75").unwrap();
+        let got = store.import(&serde_json::to_string(&own).unwrap()).unwrap();
+        assert_eq!(got.support, own.support);
+        assert!(!store.home().join("devices").exists());
+        let mut other = own.clone();
+        other.name = "Another".into();
+        assert!(!store.import(&serde_json::to_string(&other).unwrap()).unwrap().support.read_tested);
+        assert!(store.home().join("devices/wobkey-rainy-75.json").exists());
     }
 
     #[test]

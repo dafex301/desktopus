@@ -76,7 +76,7 @@ fn aoc(key: &str) -> Shared {
     let values = [(Brightness, 100), (Contrast, 50), (Red, 50), (Green, 44), (Blue, 41), (Sharpness, 50), (Volume, 50)];
     let mut values: BTreeMap<_, _> = values.into_iter().map(|(f, v)| (f, (v, 100))).collect();
     values.extend([(Preset, (5, 11)), (Mute, (2, 2)), (Input, (15, 3))]);
-    let info = Info { key: key.into(), name: "24G4".into(), connection: "DisplayPort".into(), hdr: false, built_in: false, in_use: true };
+    let info = Info { key: key.into(), name: "24G4".into(), maker: "AOC".into(), connection: "DisplayPort".into(), hdr: false, built_in: false, in_use: true };
     Arc::new(Mutex::new(Sim { info, list: Some(AOC), values, held: vec![], drops: 0, silent: false, asked_for_list: 0, writes: vec![] }))
 }
 
@@ -275,4 +275,5 @@ fn reads_the_name_from_an_edid() {
     edid[77..85].copy_from_slice(b"U27G4XM\n");
     assert_eq!(protocol::edid_name(&edid).unwrap(), "U27G4XM");
     assert_eq!(protocol::edid_name(&edid[..64]), None);
+    assert_eq!([protocol::brand("AOC2703"), protocol::brand("dela0b1"), protocol::brand("???"), protocol::brand("")], ["AOC", "Dell", "", ""]);
 }

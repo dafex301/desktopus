@@ -4,9 +4,10 @@ import {
   BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh,
   MeshBasicMaterial, MeshPhysicalMaterial, PlaneGeometry, RepeatWrapping, Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector2,
 } from "../vendor/three.js";
+import { MARKS } from "../brands.js";
 import { FITS } from "./frame.js";
 import { BOARD, idOf, legends, usual } from "./legend.js";
-import { painted, pause } from "./parts.js";
+import { FONT, painted, pause } from "./parts.js";
 import { creased, vec } from "./shape.js";
 
 const { PI, abs, atan2, cos, exp, max, min, pow, sign, sin, sqrt } = Math;
@@ -543,17 +544,51 @@ const scenery = () => painted(1024, 576, (g, w, h) => {
   });
 });
 
-/** A lit picture `w` by `h`, looking at you. */
-export function screen(w, h, r) {
+/** The brand in the middle of a dark screen, as a monitor shows it when it starts. */
+const greeting = (words, shape) => painted(1024, Math.round(1024 / shape), (g, w, h) => {
+  g.fillStyle = "#0B0D12";
+  g.fillRect(0, 0, w, h);
+  for (const [x, y, r, c] of [[0.12, 1.05, 0.75, "62 111 208"], [0.95, -0.1, 0.7, "150 92 214"]]) {
+    const s = g.createRadialGradient(w * x, h * y, 0, w * x, h * y, w * r);
+    s.addColorStop(0, `rgb(${c} / .85)`);
+    s.addColorStop(1, `rgb(${c} / 0)`);
+    g.fillStyle = s;
+    g.fillRect(0, 0, w, h);
+  }
+  g.fillStyle = "#FFFFFF";
+  const mark = Object.hasOwn(MARKS, words) && MARKS[words];
+  if (mark) {
+    const k = (w * 0.5) / mark.size[0];
+    g.translate((w - mark.size[0] * k) / 2, (h - mark.size[1] * k) / 2);
+    for (const [d, x, y] of mark.paths) {
+      g.save();
+      g.scale(k, k);
+      g.transform(mark.scale[0], 0, 0, mark.scale[1], x, y);
+      g.fill(new Path2D(d));
+      g.restore();
+    }
+    return;
+  }
+  const face = (px) => `600 ${px}px Onest, ${FONT}`;
+  g.font = face(200);
+  g.font = face(Math.min(250, (200 * w * 0.74) / g.measureText(words).width));
+  g.textAlign = "center";
+  g.textBaseline = "alphabetic";
+  const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = g.measureText(words);
+  g.fillText(words, w / 2, h / 2 + (up - down) / 2);
+});
+
+/** A lit picture `w` by `h`, looking at you: `words`, or a view when there are none. */
+export function screen(w, h, r, words) {
   const g = extrude(rrect(w, h, r), 0.001, 0, 1).rotateX(PI / 2);
   const { uv, position: p } = g.attributes;
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / h + 0.5);
-  const m = new Mesh(g, new MeshBasicMaterial({ map: scenery() }));
+  const m = new Mesh(g, new MeshBasicMaterial({ map: words ? greeting(words, w / h) : scenery() }));
   m.userData.flat = true;
   return m;
 }
 
-function monitor() {
+function monitor({ words } = {}) {
   const root = new Group();
   const [body, black, light] = [skin(), mat("#1E2125", 0.35, 0, { clearcoat: 0.6, clearcoatRoughness: 0.2 }), lamp()];
   const stand = group(root);
@@ -566,7 +601,7 @@ function monitor() {
   add(k, slab(w, h, 0.16, 0.17, 0.06).rotateX(PI / 2), body, 0, 0, -0.08);
   add(k, slab(1.5, 0.9, 0.1, 0.3, 0.05).rotateX(PI / 2), body, 0, 0, -0.15);
   add(k, slab(w - 0.13, h - 0.13, 0.03, 0.11, 0.01).rotateX(PI / 2), black, 0, 0, 0.068);
-  const glass = screen(w - 0.24, h - 0.24, 0.06);
+  const glass = screen(w - 0.24, h - 0.24, 0.06, words);
   glass.position.z = 0.1;
   k.add(glass);
   const led = add(k, slab(0.12, 0.02, 0.012, 0.01, 0.003).rotateX(PI / 2), light, 0, -h / 2 + 0.03, 0.082);

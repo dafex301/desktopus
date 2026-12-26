@@ -46,6 +46,7 @@ fn find(root: &Path) -> Vec<Panel> {
                 info: Info {
                     key: format!("{id}-{port}"),
                     name: protocol::edid_name(&edid)?,
+                    maker: protocol::brand(&id).into(),
                     connection: if kind.starts_with("DP") { "DisplayPort" } else { kind.split('-').next()? }.into(),
                     hdr: false,
                     built_in: false,

@@ -141,6 +141,13 @@ async fn save_report(app: AppHandle, key: String) -> Result<String> {
     .await
 }
 
+/// Saves a shared device in the Downloads folder, never over another file, and returns its name.
+#[tauri::command]
+async fn save_share(app: AppHandle, name: String, text: String) -> Result<String> {
+    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
+    run(app, move |_| desktopus_core::store::save_share(&dir, &name, &text)).await
+}
+
 #[tauri::command]
 fn key_names() -> Vec<keycodes::KeyName> {
     keycodes::all()
@@ -185,7 +192,7 @@ fn main() {
         .on_permission_request(|_, kind| studio::permission(kind))
         .manage(monitor::system())
         .invoke_handler(tauri::generate_handler![
-            scan, definition, read, last_state, read_macros, active_profile, watch_input, apply, backup, backups, restore, import_definition, save_report, key_names,
+            scan, definition, read, last_state, read_macros, active_profile, watch_input, apply, backup, backups, restore, import_definition, save_report, save_share, key_names,
             model_list, model_save, model_remove, startup::autostart, startup::set_autostart, battery::battery_alerts, battery::set_battery_alerts,
             window::unsaved, window::open_device, window::take_open_device, window::window_theme, window::hide_tray, window::tray_ready,
             monitor::monitor_list, monitor::monitor_read, monitor::monitor_set, monitor::monitor_apply, monitor::monitor_restore,

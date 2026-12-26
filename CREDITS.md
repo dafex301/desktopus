@@ -77,6 +77,9 @@
 
 **Monitors**
 
+- The AOC mark in `ui/brands.js` is a trademark of AOC. Its shapes come from
+  [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Aoc_international_logo.svg), where they count as public domain.
+  It is only shown on the screen of a connected AOC monitor.
 - [ddc-macos](https://github.com/haimgel/ddc-macos-rs) by Haim Gelfenbeyn and [ddc](https://github.com/arcnmx/ddc-rs) by arcnmx (both MIT),
   used as libraries on macOS.
 - [ddc-winapi](https://github.com/arcnmx/ddc-winapi-rs) by arcnmx (MIT), which shows the Windows functions for monitors. No code was copied.

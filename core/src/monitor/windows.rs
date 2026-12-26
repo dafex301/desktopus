@@ -82,6 +82,7 @@ fn describe(path: &str, target: Option<&Target>) -> Info {
     let name = target.map(|t| t.name.clone()).filter(|n| !n.is_empty());
     Info {
         key: format!("{model}-{port}"),
+        maker: super::protocol::brand(model).into(),
         name: name.unwrap_or_else(|| if built_in { "Built-in display".into() } else { model.to_string() }),
         connection: match technology {
             0 => "VGA",

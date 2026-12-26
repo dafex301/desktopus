@@ -128,7 +128,7 @@ const calls = {
   },
   read: ({ key }) => { awake(key); return structuredClone(states[key]); },
   restore: ({ key, file }) => { awake(key); save(key); states[key] = structuredClone(saves[key].find((b) => b.file === file).state); return structuredClone(states[key]); },
-  save_report: ({ key }) => `reports/${key.replace(":", "-")}.json`, import_definition: ({ text }) => JSON.parse(text),
+  save_report: ({ key }) => `reports/${key.replace(":", "-")}.json`, import_definition: ({ text }) => JSON.parse(text), save_share: ({ name, text }) => { window.demoShared = text; return `${name}.desktopus.json`; },
   battery_alerts: () => true, set_battery_alerts: () => {}, autostart: () => false, set_autostart: () => {}, model_list: () => [], model_save: () => {}, model_remove: () => {}, take_open_device: () => null, window_theme: () => {},
   apply: ({ key, changes }) => {
     awake(key);

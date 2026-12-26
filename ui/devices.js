@@ -34,8 +34,8 @@ export async function sources(app) {
       const known = load("known");
       found = gather(lists, known, found);
       for (const d of found) if (d.connected && visible(d)) {
-        const { id, kind, name, maker, connection, model3d, model, source } = d;
-        known[id] = { id, kind, name, maker, connection, model3d, model, source };
+        const { id, kind, name, maker, words, connection, model3d, model, source } = d;
+        known[id] = { id, kind, name, maker, words, connection, model3d, model, source };
       }
       keep("known", known);
       await dress();

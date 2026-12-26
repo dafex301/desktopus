@@ -94,7 +94,7 @@ Do not push or open a pull request before I say yes.
 ## Rules
 
 - Use your own photos or the maker's pictures to look at. Never commit pictures of others.
-- No logos and no brand artwork, also not traced with `details`.
+- No logos and no brand artwork, also not traced with `details`. Monitors show their brand by themselves, see `ui/brands.js`.
 - No private data: no serial numbers, no names of people who did not agree. `author` is optional.
 - Say in `notes` which sizes are estimates.
 

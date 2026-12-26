@@ -65,6 +65,23 @@ The project is young: it asks before it changes something nobody has tried.
 
 ## Contribute
 
+### Your device is not in the list?
+
+1. **Connect it.** Desktopus shows what it recognises. A VIA keyboard only needs its key layout file.
+2. **Make a device file** when it is a relative of a device we know. It is plain data, no code: [Adding a device](docs/adding-a-device.md).
+   An AI assistant can write it with you, and also [make the 3D model from your photos](docs/adding-a-3d-model.md).
+3. **Share it** (from version 0.1.1). Open the device and choose **Share this device as a file**. You get one `.desktopus.json` in your Downloads folder, with
+   the device and its 3D model inside. Send it to anyone, post it anywhere.
+4. **Others open it** under **Add device > Open a shared file**, and it works. No pull request, no account, no waiting for a new version.
+
+The file holds data only: no code, no serial number, none of your settings. A shared device always starts as untested, so Desktopus
+asks before it changes something on it.
+
+Want everyone to have it without a file? Then [open a pull request](docs/adding-a-device.md#share-it), and it becomes part of the app.
+That is welcome, but never needed. A completely new kind of protocol does need code, see [how we do it](CONTRIBUTING.md#reverse-engineering-a-device).
+
+### Ways to help
+
 You do not need to know Rust. The most useful things come from people who simply own a device.
 
 | You have | You can add | Start here |
@@ -80,8 +97,8 @@ You do not need to know Rust. The most useful things come from people who simply
 Using an AI assistant? Open this folder in it and say "add my device". [AGENTS.md](AGENTS.md) tells it how to do that safely.
 
 There is no server behind Desktopus. This repository is the database: device files in [`core/devices`](core/devices), 3D models
-in [`ui/models`](ui/models), protocols in [`core/src/families`](core/src/families). Everything new arrives as a pull request
-that people can read, and is part of the next version.
+in [`ui/models`](ui/models), protocols in [`core/src/families`](core/src/families). What comes with the app arrives as a pull
+request that people can read.
 
 ## Planned
 
@@ -115,7 +132,7 @@ How the project keeps harmful code out, and how to report a problem: [SECURITY.m
 - Monitors: ten standard settings and nothing else. Power and factory reset are not in the code.
 - Models nobody has tested ask for permission before the first change.
 
-Use it at your own risk. Desktopus is not affiliated with any device maker, and product names belong to their owners.
+Use it at your own risk. Desktopus is not affiliated with any device maker. Product names and brand marks belong to their owners.
 
 ## Credits and licence
 

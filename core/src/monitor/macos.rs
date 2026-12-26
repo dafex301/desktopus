@@ -29,6 +29,7 @@ impl Screen for Panel {
         let screen = self.0.handle();
         let id = edid_id(&edid).unwrap_or_else(|| format!("{:04X}{:04X}", screen.vendor_number(), screen.model_number()));
         Info {
+            maker: super::protocol::brand(&id).into(),
             key: format!("{id}-{}", screen.unit_number()),
             name: self.0.product_name().or_else(|| edid_name(&edid)).unwrap_or(id),
             connection: String::new(),

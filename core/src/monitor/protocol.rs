@@ -162,6 +162,33 @@ pub fn edid_id(edid: &[u8]) -> Option<String> {
     Some(format!("{letters}{:02X}{:02X}", edid[11], edid[10]))
 }
 
+/// The brand behind the three letters an id starts with. Empty when it is not in this list.
+pub fn brand(id: &str) -> &'static str {
+    match id.get(..3).unwrap_or_default().to_ascii_uppercase().as_str() {
+        "ACI" | "AUS" => "ASUS",
+        "ACR" => "Acer",
+        "AOC" => "AOC",
+        "APP" => "Apple",
+        "BNQ" => "BenQ",
+        "DEL" => "Dell",
+        "EIZ" | "ENC" => "EIZO",
+        "GBT" => "GIGABYTE",
+        "GSM" => "LG",
+        "HPN" | "HWP" => "HP",
+        "HWV" => "HUAWEI",
+        "IVM" => "iiyama",
+        "LEN" => "Lenovo",
+        "MSI" => "MSI",
+        "NEC" => "NEC",
+        "PHL" => "Philips",
+        "SAM" => "Samsung",
+        "SNY" => "Sony",
+        "VSC" => "ViewSonic",
+        "XMI" => "Xiaomi",
+        _ => "",
+    }
+}
+
 fn checksum(first: u8, bytes: &[u8]) -> u8 {
     bytes.iter().fold(first, |sum, b| sum ^ b)
 }

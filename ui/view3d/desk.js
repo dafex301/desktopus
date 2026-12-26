@@ -117,7 +117,7 @@ function mic(root, m, p) {
   };
 }
 
-function monitor(root, m, p) {
+function monitor(root, m, p, words) {
   const { width: w, height: h, depth: d } = m.size;
   const { sides, top, bottom } = m.bezel;
   const [body, back, stand, foot, accent, light] = [matter(p.body), matter(p.back), matter(p.stand), matter(p.foot), matter(p.accent), lamp()];
@@ -151,7 +151,7 @@ function monitor(root, m, p) {
   const [sw, sh] = [w - sides * 2, h - top - bottom];
   const lift = (bottom - top) / 2;
   add(k, plate(sw + 1.6, sh + 1.6, 0.5, 1, 0.1), mat("#08090A", 0.3), 0, lift, -0.3);
-  const picture = screen(sw, sh, 0.5);
+  const picture = screen(sw, sh, 0.5, words);
   picture.position.set(0, lift, 0.4);
   k.add(picture);
   const led = flat(add(k, plate(7, 1.6, 0.4, 0.8, 0.1), light, w / 2 - 26, -h / 2 + bottom * 0.42, 0));
@@ -246,11 +246,11 @@ function audio(root, m, p) {
 
 const KINDS = { webcam: [webcam, 0.038], mic: [mic, 0.0142], monitor: [monitor, 0.0052], interface: [audio, 0.0175] };
 /** `plain` is the model of the whole kind, which comes in every colour. */
-export function build({ model, finish }, plain = false) {
+export function build({ model, finish, words }, plain = false) {
   const [make, scale] = KINDS[model.kind];
   const root = new Group();
   root.scale.setScalar(scale);
-  const made = make(root, model, model.finishes[finish] ?? Object.values(model.finishes)[0]);
+  const made = make(root, model, model.finishes[finish] ?? Object.values(model.finishes)[0], words);
   for (const p of Object.values(made.parts)) p.at &&= p.at.map((v) => v * scale);
   const stand = new Group();
   stand.add(root);

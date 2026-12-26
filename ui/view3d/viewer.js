@@ -2,6 +2,7 @@
 // one device. three.js and the models are loaded when they are first needed, and leave again after a while.
 // docs/interface.md says how the page uses it.
 import { BODY_COLORS, KIND_COLORS } from "../theme.js";
+import { nameKey } from "../share.js";
 import { cardFrame, FITS, PICTURE, scaleIn, WIDE } from "./frame.js";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -16,11 +17,18 @@ const files = new Map(); // model files of the app, by id
 const file = (id) => files.get(id) ?? (files.set(id, fetch(here(`../models/${id}.json`)).then((r) => { if (!r.ok) throw new Error(`${id}.json is missing`); return r.json(); })), files.get(id));
 const broken = new Set();
 
-/** The real model of a device: the one the user chose, else the one its device file names. */
-async function exactModel(device) {
+/** One model file, the user's own before that of the app. */
+export async function modelFile(id) {
   const own = saved("models:user");
-  const read = async (id) => (Object.hasOwn(own, id) ? own[id] : file(id));
-  for (const id of [saved("models:for")[device.id], device.model3d]) {
+  return Object.hasOwn(own, id) ? own[id] : file(id);
+}
+/** The model file that comes with the app, or null. */
+export const shippedModel = (id) => file(id).catch(() => { files.delete(id); return null; });
+
+/** The real model of a device: the one the user chose, the one that came in a shared file, else the one its device file names. */
+async function exactModel(device) {
+  const read = modelFile;
+  for (const id of [saved("models:for")[device.id], saved("models:name")[nameKey(device)], device.model3d]) {
     if (!id) continue;
     try { return await (await import("./model.js")).load(id, read, device.kind); } catch (e) {
       if (!broken.has(`${id} ${e.message}`)) console.warn(`3D model ${id}, using another one:`, e.message);
@@ -38,7 +46,7 @@ export async function resolve(device) {
   const model = await exactModel(device);
   const { keys, labels, sticks, buttons } = device.model ?? {};
   const pad = kind === "controller";
-  const about = { keys: kind === "keyboard" && keys?.length ? keys.map((k) => ({ ...k, h: k.h ?? 1 })) : undefined, ...(pad && { labels, sticks, buttons }) };
+  const about = { keys: kind === "keyboard" && keys?.length ? keys.map((k) => ({ ...k, h: k.h ?? 1 })) : undefined, ...(pad && { labels, sticks, buttons }), ...(kind === "monitor" && device.words && { words: device.words }) };
   const choices = model ? Object.entries(model.finishes).map(([name, f]) => ({ id: name, name, color: hex(f[SHOWS[kind][0]]) }))
     : Object.entries(BODY_COLORS).map(([name, color]) => ({ id: name, name, color }));
   const usual = model ? choices[0].id : KIND_COLORS[kind];
@@ -46,9 +54,9 @@ export async function resolve(device) {
   const choice = choices.some((c) => c.id === wanted) ? wanted : usual;
   const body = choices.find((c) => c.id === choice).color;
   const accents = model ? SHOWS[kind].slice(1).map((n) => hex(model.finishes[choice][n])) : [];
-  const special = about.keys || (pad && ((sticks ? sticks === "symmetric" : labels === "playstation") || buttons > 20));
+  const special = about.keys || about.words || (pad && ((sticks ? sticks === "symmetric" : labels === "playstation") || buttons > 20));
   const look = {
-    key: [model ? model.id : `generic-${kind}`, choice, hash(JSON.stringify([model, about.keys, labels, sticks, buttons]))].join(":"),
+    key: [model ? model.id : `generic-${kind}`, choice, hash(JSON.stringify([model, about.keys, labels, sticks, buttons, about.words]))].join(":"),
     kind, exact: !!model, body, accents, choice, choices, model, ...about,
     /** The shipped picture shows this very look. */
     shipped: !model && choice === usual && !special,
