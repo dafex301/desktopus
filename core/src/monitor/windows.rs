@@ -23,10 +23,16 @@ struct Target {
     name: String,
     technology: i32,
     hdr: bool,
+    hdr_ready: bool,
+    port: Port,
 }
+
+/// How Windows calls the way to one monitor.
+type Port = (LUID, u32);
 
 struct Panel {
     info: Info,
+    port: Option<Port>,
     /// Null when Windows offers no control channel.
     handle: HANDLE,
 }
@@ -52,12 +58,14 @@ impl Screens for SystemScreens {
                 let handle = handles.next().unwrap_or(null_mut());
                 let target = targets.iter().find(|t| t.path.eq_ignore_ascii_case(&path));
                 let target = target.or_else(|| targets.iter().find(|t| t.in_use && t.desktop == desktop));
+                let target = target;
+                let port = target.map(|t| t.port);
                 let info = describe(&path, target);
                 if info.built_in {
                     unsafe { DestroyPhysicalMonitor(handle) };
-                    out.push(Box::new(Laptop { info }));
+                    out.push(Box::new(Laptop { info, port }));
                 } else {
-                    out.push(Box::new(Panel { info, handle }));
+                    out.push(Box::new(Panel { info, port, handle }));
                 }
             }
             handles.for_each(|h| unsafe {
@@ -65,7 +73,7 @@ impl Screens for SystemScreens {
             });
         }
         for t in targets.iter().filter(|t| !t.in_use) {
-            out.push(Box::new(Panel { info: describe(&t.path, Some(t)), handle: null_mut() }));
+            out.push(Box::new(Panel { info: describe(&t.path, Some(t)), port: Some(t.port), handle: null_mut() }));
         }
         Ok(out)
     }
@@ -95,6 +103,7 @@ fn describe(path: &str, target: Option<&Target>) -> Info {
         }
         .into(),
         hdr: target.is_some_and(|t| t.hdr),
+        hdr_ready: target.is_some_and(|t| t.in_use && t.hdr_ready),
         built_in,
         in_use: target.is_none_or(|t| t.in_use),
     }
@@ -142,20 +151,70 @@ fn targets() -> Vec<Target> {
                 let mut target: DISPLAYCONFIG_TARGET_DEVICE_NAME = zeroed();
                 target.header = header::<DISPLAYCONFIG_TARGET_DEVICE_NAME>(DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, p.targetInfo.adapterId, p.targetInfo.id);
                 DisplayConfigGetDeviceInfo(&mut target.header);
-                let mut color: DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO = zeroed();
-                color.header = header::<DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO>(DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO, p.targetInfo.adapterId, p.targetInfo.id);
-                let known = DisplayConfigGetDeviceInfo(&mut color.header) == 0;
+                let port = (p.targetInfo.adapterId, p.targetInfo.id);
+                let (hdr, hdr_ready) = hdr(port);
                 Target {
                     in_use: p.flags & DISPLAYCONFIG_PATH_ACTIVE != 0,
                     desktop: text(&source.viewGdiDeviceName),
                     path: text(&target.monitorDevicePath),
                     name: text(&target.monitorFriendlyDeviceName).trim().to_string(),
                     technology: target.outputTechnology,
-                    // Bit 1 is "on". Bit 2 means automatic colour management uses it, not HDR.
-                    hdr: known && color.Anonymous.value & 0b110 == 0b010,
+                    hdr,
+                    hdr_ready,
+                    port,
                 }
             })
             .collect()
+    }
+}
+
+/// The newer colour report, from Windows 11 24H2 on. windows-sys does not have it yet.
+#[repr(C)]
+struct Color2 {
+    header: DISPLAYCONFIG_DEVICE_INFO_HEADER,
+    flags: u32,
+    encoding: i32,
+    bits: u32,
+    mode: i32,
+}
+const GET_COLOR_2: DISPLAYCONFIG_DEVICE_INFO_TYPE = 15;
+const SET_HDR_STATE: DISPLAYCONFIG_DEVICE_INFO_TYPE = 16;
+
+unsafe fn color2(port: Port) -> Option<Color2> {
+    let mut c: Color2 = zeroed();
+    c.header = header::<Color2>(GET_COLOR_2, port.0, port.1);
+    (DisplayConfigGetDeviceInfo(&mut c.header) == 0).then_some(c)
+}
+
+/// Whether HDR is on, and whether it can be changed.
+unsafe fn hdr(port: Port) -> (bool, bool) {
+    if let Some(c) = color2(port) {
+        // Bit 4: the monitor has HDR. Bit 3: a policy forbids it. Mode 2 is HDR.
+        return (c.mode == 2, c.flags & 0b1_1000 == 0b1_0000);
+    }
+    let mut c: DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO = zeroed();
+    c.header = header::<DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO>(DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO, port.0, port.1);
+    if DisplayConfigGetDeviceInfo(&mut c.header) != 0 {
+        return (false, false);
+    }
+    // Bit 0: possible. Bit 1: on. Bit 2: automatic colour management uses it, not HDR. Bit 3: forbidden.
+    let flags = c.Anonymous.value;
+    (flags & 0b110 == 0b010, flags & 0b1101 == 0b0001)
+}
+
+/// The same switch as in the display settings of Windows.
+fn set_hdr(port: Option<Port>, on: bool) -> Result<()> {
+    let port = port.ok_or("Windows does not say how this monitor is connected")?;
+    unsafe {
+        let kind = if color2(port).is_some() { SET_HDR_STATE } else { DISPLAYCONFIG_DEVICE_INFO_SET_ADVANCED_COLOR_STATE };
+        // Both take the same shape: the header, then one number.
+        let mut c: DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE = zeroed();
+        c.header = header::<DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE>(kind, port.0, port.1);
+        c.Anonymous.value = on as u32;
+        match DisplayConfigSetDeviceInfo(&c.header) {
+            0 => Ok(()),
+            e => Err(format!("Windows did not change HDR (error {e})")),
+        }
     }
 }
 
@@ -229,6 +288,10 @@ impl Screen for Panel {
         self.info.clone()
     }
 
+    fn set_hdr(&mut self, on: bool) -> Result<()> {
+        set_hdr(self.port, on)
+    }
+
     fn capabilities(&mut self) -> std::result::Result<String, Fault> {
         unsafe {
             let mut len = 0;
@@ -262,6 +325,7 @@ impl Screen for Panel {
 /// The panel driver takes the percentages Windows itself uses, without WMI.
 struct Laptop {
     info: Info,
+    port: Option<Port>,
 }
 
 const QUERY_LEVELS: u32 = 0x230494;
@@ -286,6 +350,10 @@ fn panel(request: u32, input: &[u8], output: &mut [u8]) -> std::result::Result<u
 impl Screen for Laptop {
     fn info(&self) -> Info {
         self.info.clone()
+    }
+
+    fn set_hdr(&mut self, on: bool) -> Result<()> {
+        set_hdr(self.port, on)
     }
 
     fn capabilities(&mut self) -> std::result::Result<String, Fault> {

@@ -34,6 +34,7 @@ impl Screen for Panel {
             name: self.0.product_name().or_else(|| edid_name(&edid)).unwrap_or(id),
             connection: String::new(),
             hdr: false,
+            hdr_ready: false,
             built_in: false,
             in_use: true,
         }

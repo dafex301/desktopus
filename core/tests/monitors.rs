@@ -14,6 +14,8 @@ struct Sim {
     values: BTreeMap<Feature, (u16, u16)>,
     /// Settings the picture mode holds in place.
     held: Vec<Feature>,
+    /// The system says yes and does nothing.
+    stuck: bool,
     /// This many answers get lost before one arrives.
     drops: u32,
     silent: bool,
@@ -42,6 +44,13 @@ impl Sim {
 }
 
 impl Screen for Wire {
+    fn set_hdr(&mut self, on: bool) -> Result<()> {
+        let mut s = self.0.lock().unwrap();
+        if !s.stuck {
+            s.info.hdr = on;
+        }
+        Ok(())
+    }
     fn info(&self) -> Info {
         self.0.lock().unwrap().info.clone()
     }
@@ -76,8 +85,8 @@ fn aoc(key: &str) -> Shared {
     let values = [(Brightness, 100), (Contrast, 50), (Red, 50), (Green, 44), (Blue, 41), (Sharpness, 50), (Volume, 50)];
     let mut values: BTreeMap<_, _> = values.into_iter().map(|(f, v)| (f, (v, 100))).collect();
     values.extend([(Preset, (5, 11)), (Mute, (2, 2)), (Input, (15, 3))]);
-    let info = Info { key: key.into(), name: "24G4".into(), maker: "AOC".into(), connection: "DisplayPort".into(), hdr: false, built_in: false, in_use: true };
-    Arc::new(Mutex::new(Sim { info, list: Some(AOC), values, held: vec![], drops: 0, silent: false, asked_for_list: 0, writes: vec![] }))
+    let info = Info { key: key.into(), name: "24G4".into(), maker: "AOC".into(), connection: "DisplayPort".into(), hdr: false, hdr_ready: true, built_in: false, in_use: true };
+    Arc::new(Mutex::new(Sim { info, list: Some(AOC), values, held: vec![], stuck: false, drops: 0, silent: false, asked_for_list: 0, writes: vec![] }))
 }
 
 fn monitors(name: &str, sims: &[Shared]) -> Monitors {
@@ -90,6 +99,22 @@ fn monitors(name: &str, sims: &[Shared]) -> Monitors {
 
 fn value(state: &State, feature: Feature) -> u16 {
     state.setting(feature).unwrap().value
+}
+
+#[test]
+fn hdr_turns_on_and_off_without_touching_the_monitor() {
+    let (a, b) = (aoc("a"), aoc("b"));
+    b.lock().unwrap().info.hdr_ready = false;
+    let m = monitors("hdr", &[a.clone(), b.clone()]);
+    assert_eq!(m.set_hdr("a", true).unwrap().iter().map(|i| i.hdr).collect::<Vec<_>>(), [true, false]);
+    assert!(!m.set_hdr("a", false).unwrap()[0].hdr);
+    assert!(m.set_hdr("b", true).unwrap_err().contains("no HDR"));
+    assert!(m.set_hdr("c", true).is_err());
+    a.lock().unwrap().stuck = true;
+    assert!(m.set_hdr("a", true).unwrap_err().contains("did not turn on"));
+    a.lock().unwrap().info.in_use = false;
+    assert!(m.set_hdr("a", true).is_err());
+    assert!(a.lock().unwrap().writes.is_empty());
 }
 
 #[test]

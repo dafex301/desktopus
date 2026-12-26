@@ -49,6 +49,7 @@ fn find(root: &Path) -> Vec<Panel> {
                     maker: protocol::brand(&id).into(),
                     connection: if kind.starts_with("DP") { "DisplayPort" } else { kind.split('-').next()? }.into(),
                     hdr: false,
+            hdr_ready: false,
                     built_in: false,
                     in_use: true,
                 },

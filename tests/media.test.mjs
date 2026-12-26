@@ -90,6 +90,19 @@ test("a monitor slider shows every value but sends few", async () => {
   assert.deepEqual(app.calls.filter(([n]) => n === "monitor_set").map(([, a]) => a.value), [90, 10]);
 });
 
+test("HDR turns off from the page, and the settings are read again", async () => {
+  let on = true;
+  const list = () => [{ key: "a", name: "A", connection: "HDMI", hdr: on, hdr_ready: true, built_in: false, in_use: true }];
+  const { app, page, now } = await monitorPage({ monitor_list: list, monitor_hdr: (a) => { on = a.on; now.brightness = 77; return list(); } });
+  assert.equal(item(page, "picture", "hdr").value, true);
+  assert.equal(page.notice().action.label, "Turn HDR off");
+  await page.notice().action.run();
+  assert.deepEqual(app.calls.find(([n]) => n === "monitor_hdr")[1], { key: "a", on: false });
+  assert.equal(page.notice(), null);
+  assert.equal(item(page, "picture", "hdr").value, false);
+  assert.equal(item(page, "picture", "brightness").value, 77);
+});
+
 test("a failed monitor write goes back to what the monitor holds", async () => {
   const { app, page, value, move } = await monitorPage({ monitor_set() { throw "The monitor does not answer"; } });
   move("brightness", 80);

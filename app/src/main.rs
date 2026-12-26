@@ -195,7 +195,7 @@ fn main() {
             scan, definition, read, last_state, read_macros, active_profile, watch_input, apply, backup, backups, restore, import_definition, save_report, save_share, key_names,
             model_list, model_save, model_remove, startup::autostart, startup::set_autostart, battery::battery_alerts, battery::set_battery_alerts,
             window::unsaved, window::open_device, window::take_open_device, window::window_theme, window::hide_tray, window::tray_ready,
-            monitor::monitor_list, monitor::monitor_read, monitor::monitor_set, monitor::monitor_apply, monitor::monitor_restore,
+            monitor::monitor_list, monitor::monitor_hdr, monitor::monitor_read, monitor::monitor_set, monitor::monitor_apply, monitor::monitor_restore,
             monitor::monitor_brightness_everywhere, monitor::monitor_scenes, monitor::monitor_scene, monitor::monitor_save_scene,
             monitor::monitor_remove_scene, monitor::monitor_switch_input, monitor::monitor_keep_input,
             sound::sound_state, sound::sound_save, sound::sound_switch, sound::sound_undo, sound::sound_compare, sound::sound_compare_end,

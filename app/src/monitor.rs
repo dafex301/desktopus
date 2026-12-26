@@ -26,6 +26,11 @@ pub async fn monitor_list(app: AppHandle) -> Result<Vec<Info>> {
 }
 
 #[tauri::command]
+pub async fn monitor_hdr(app: AppHandle, key: String, on: bool) -> Result<Vec<Info>> {
+    run(app, move |m| m.set_hdr(&key, on)).await
+}
+
+#[tauri::command]
 pub async fn monitor_read(app: AppHandle, key: String) -> Result<State> {
     run(app, move |m| m.read(&key)).await
 }

@@ -150,6 +150,26 @@ export function create(app) {
       }
     }
 
+    /** The switch of the system, so the monitor's own menu is not needed. */
+    async function turnHdr(on) {
+      if (busy || comparing) return;
+      busy = (async () => { await queue.idle(); return invoke("monitor_hdr", { key, on }); })();
+      redraw();
+      try {
+        last = await busy;
+        for (const m of last) infos.set(`monitor:${m.key}`, m);
+        toast(`HDR is ${on ? "on" : "off"}.`);
+      } catch (e) { return toast(say(e)); } finally { busy = null; redraw(); }
+      // Monitors keep other values for HDR, so what was read before no longer counts.
+      before.delete(key);
+      blocked.clear();
+      scene = "";
+      if (!closed) await read();
+      app.refresh();
+    }
+    const hdr = () => info().hdr_ready && { id: "hdr", type: "toggle", label: "HDR", value: info().hdr, disabled: locked(),
+      note: info().hdr ? "For HDR games and films. Off gives you back brightness, contrast and color." : "", set: turnHdr };
+
     async function pickScene(name) {
       if (locked() || !await many("monitor_scene", { name })) return;
       scene = name;
@@ -228,7 +248,7 @@ export function create(app) {
     function pictureTab() {
       const several = get("brightness") && last.filter((m) => m.in_use).length > 1;
       const own = scenes.filter((s) => s.own);
-      return [picture(), compareButton(), sceneCards(), slider("brightness"),
+      return [picture(), compareButton(), hdr(), sceneCards(), slider("brightness"),
         several && { id: "together", type: "toggle", label: "Brightness of all monitors together", value: together, set: (on) => { together = on; localStorage.setItem("monitors:together", on ? "yes" : "no"); redraw(); } },
         slider("contrast"), slider("sharpness"),
         { id: "own", type: "fold", label: "Your own scenes", items: [
@@ -260,7 +280,7 @@ export function create(app) {
           return [{ id: "input", label: "Input", items: [
             { id: "waiting", type: "countdown", title: `Do you see the picture from ${waiting.name}?`, until: waiting.until, action: { label: "Keep this input", run: keepInput } }] }];
         }
-        if (!state) return [{ id: "picture", label: "Picture", items: [!problem && { id: "reading", type: "note", text: "Reading settings…" }] }];
+        if (!state) return [{ id: "picture", label: "Picture", items: [problem && hdr(), !problem && { id: "reading", type: "note", text: "Reading settings…" }] }];
         const has = (...features) => features.some(get);
         return [
           { id: "picture", label: "Picture", items: pictureTab(), reset: reset() },
@@ -269,12 +289,14 @@ export function create(app) {
           get("input")?.options.length > 1 && { id: "input", label: "Input", items: inputTab() },
         ].filter(Boolean);
       },
-      quick: () => (!state ? [] : [slider("brightness"), scenes.length > 0 && { id: "scene", type: scenes.length > 5 ? "select" : "segmented", label: "Scene", value: scene, disabled: locked(),
+      quick: () => (!state ? [] : [slider("brightness"), info().hdr && hdr(), scenes.length > 0 && { id: "scene", type: scenes.length > 5 ? "select" : "segmented", label: "Scene", value: scene, disabled: locked(),
         options: [...(scenes.length > 5 && !scene ? [{ id: "", label: "Choose" }] : []), ...scenes.map((s) => ({ id: s.name, label: s.name }))], set: (name) => name && pickScene(name) }].filter(Boolean)),
       notice() {
         if (waiting?.key === key) return null;
         if (problem) return { text: problem, action: { label: "Try again", run: read } };
-        return info().hdr ? { text: "HDR is on. Many monitors then ignore brightness, contrast and color. Turn HDR off in the display settings if nothing happens." } : null;
+        if (!info().hdr) return null;
+        return info().hdr_ready ? { text: "HDR is on. Many monitors then ignore brightness, contrast and color.", action: { label: "Turn HDR off", run: () => turnHdr(false) } }
+          : { text: "HDR is on. Many monitors then ignore brightness, contrast and color. Turn HDR off in the display settings if nothing happens." };
       },
       status: () => about(info()),
       scene: () => ({ on: info().in_use, level: get("brightness") ? percent(get("brightness")) : undefined }),

@@ -44,7 +44,7 @@ reach monitors that are part of the desktop.
   Not for the Ignix F7: it ignores the way in which similar mice store macros. Its buttons can press a keyboard shortcut.
 - Controller: a drawing that lights up what you press and moves its sticks live, three profiles with button mapping (including the four extra buttons), stick and
   trigger range, vibration, swap and invert options, motion control and light modes.
-- Monitors: brightness (also for all monitors at once), contrast, sharpness, colour preset, red, green and blue, volume, mute and input,
+- Monitors: HDR on and off (Windows), brightness (also for all monitors at once), contrast, sharpness, colour preset, red, green and blue, volume, mute and input,
   as far as the monitor has them. Ready-made scenes, your own scenes, a before and after comparison, and a note when the monitor refuses a change.
 - Asks before it switches a monitor to another input, and switches back after 15 seconds unless you confirm.
 - Speakers and headphones: an equalizer with presets for each output, a curve you can drag, volume, and a

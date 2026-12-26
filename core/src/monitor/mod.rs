@@ -34,7 +34,10 @@ pub struct Info {
     /// The brand on the front, when it is a known one.
     pub maker: String,
     pub connection: String,
+    /// HDR is on.
     pub hdr: bool,
+    /// The system can turn HDR on and off for this monitor.
+    pub hdr_ready: bool,
     /// A laptop panel. It has brightness only.
     pub built_in: bool,
     /// Connected, but not part of the desktop right now.
@@ -56,6 +59,10 @@ pub trait Screen {
     /// Current value and maximum.
     fn get(&mut self, feature: Feature) -> std::result::Result<(u16, u16), Fault>;
     fn set(&mut self, feature: Feature, value: u16) -> std::result::Result<(), Fault>;
+    /// HDR is a setting of the system, not of the monitor.
+    fn set_hdr(&mut self, _on: bool) -> Result<()> {
+        Err("Desktopus cannot change HDR on this system yet".into())
+    }
 }
 
 pub trait Screens: Send + Sync {
@@ -180,6 +187,28 @@ impl Monitors {
 
     pub fn list(&self) -> Result<Vec<Info>> {
         Ok(self.open()?.into_iter().map(|(info, _)| info).collect())
+    }
+
+    /// Turns HDR on or off and waits until the system shows it. Returns the monitors as they are then.
+    pub fn set_hdr(&self, key: &str, on: bool) -> Result<Vec<Info>> {
+        let (info, mut screen) = self.open()?.into_iter().find(|(i, _)| i.key == key).ok_or(GONE)?;
+        if !info.in_use {
+            return Err(NOT_IN_USE.into());
+        }
+        if !info.hdr_ready {
+            return Err("This monitor has no HDR that can be turned on or off".into());
+        }
+        if info.hdr != on {
+            screen.set_hdr(on)?;
+        }
+        for _ in 0..40 {
+            let now = self.list()?;
+            if now.iter().any(|i| i.key == key && i.hdr == on) {
+                return Ok(now);
+            }
+            std::thread::sleep(self.pause);
+        }
+        Err(format!("HDR did not turn {}. Try it in the display settings of your computer.", if on { "on" } else { "off" }))
     }
 
     /// Finds the monitor again every time: its handle ends when a cable moves

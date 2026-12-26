@@ -9,7 +9,7 @@ const make = () => [
   range("sharpness", 50), range("volume", 50), pick("mute", 2, [[1, "Muted"], [2, "Sound on"]]), pick("input", 15, INPUTS)];
 const monitors = [
   { key: "demo-1", name: "Demo 27", connection: "DisplayPort", hdr: false, built_in: false, in_use: true },
-  { key: "demo-2", name: "Demo 24 HDR", connection: "HDMI", hdr: true, built_in: false, in_use: true },
+  { key: "demo-2", name: "Demo 24 HDR", connection: "HDMI", hdr: true, hdr_ready: true, built_in: false, in_use: true },
   { key: "demo-3", name: "Demo spare", connection: "HDMI", hdr: false, built_in: false, in_use: false },
 ];
 const states = { "demo-1": { settings: make(), saved_at: null }, "demo-2": { settings: make().filter((s) => s.feature !== "volume" && s.feature !== "mute"), saved_at: null } };
@@ -35,7 +35,8 @@ const all = (settings) => Object.fromEntries(settings.filter((s) => s.feature !=
 export function monitorCalls(emit) {
   let waiting = null;
   return {
-    monitor_list: () => monitors,
+    monitor_list: () => structuredClone(monitors),
+    monitor_hdr: ({ key, on }) => { monitors.find((m) => m.key === key).hdr = on; return structuredClone(monitors); },
     monitor_read: ({ key }) => {
       if (!states[key]) throw "This monitor is connected, but your computer is not showing a picture on it, so it cannot be reached. Extend or duplicate the desktop to it in the display settings, then come back.";
       return structuredClone(states[key]);
