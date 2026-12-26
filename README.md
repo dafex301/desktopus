@@ -46,8 +46,11 @@ About 450 mice and keyboards from Logitech, Razer, Corsair, SteelSeries, ASUS an
 
 ## Download
 
-Get `Desktopus.exe` from the [latest release](https://github.com/dafex301/desktopus/releases/latest), put it in a folder where it can stay, and open it.
-There is nothing to install.
+**Windows:** get `Desktopus.exe` from the [latest release](https://github.com/dafex301/desktopus/releases/latest), put it in a folder where it can stay, and open it.
+From version 0.1.1, which is not out yet, there is also `Desktopus-Setup.exe`. It installs Desktopus for your account, without administrator rights,
+and adds it to the Start menu and to the list of installed apps.
+
+Closing the window leaves Desktopus in the tray. The window and its memory are freed. Choose **Quit** in the tray menu to end it.
 
 **Mac** (from version 0.1.1, which is not out yet): open `Desktopus.dmg` and drag Desktopus to Applications. The app is not registered
 with Apple, which costs money every year, so macOS stops it the first time. Open it once, then go to System Settings > Privacy & Security, scroll
