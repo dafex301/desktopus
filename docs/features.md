@@ -40,7 +40,7 @@ reach monitors that are part of the desktop.
   sleep time, click delay and battery.
 - Keyboard: remaps any key on every layer, including combinations such as Ctrl+C and the maker's own keys. Rainy 75: lighting with ready-made looks, plus your own.
 - Macros: record keys, with your own pauses if you like, and give them to a mouse button or a key. They are stored in the device, so they work without Desktopus.
-  For Ignix F7 and similar mice (3 macros) and VIA keyboards from protocol 11 (16 macros, also text). Tested on simulated devices, not yet tried on real ones.
+  For Ignix F7 and similar mice (3 macros) and VIA keyboards from protocol 11 (16 macros, also text). Storing one and putting the old ones back works on a real Rainy 75. Playing one, and storing one in a real mouse, is not yet tried.
 - Controller: a drawing that lights up what you press and moves its sticks live, three profiles with button mapping (including the four extra buttons), stick and
   trigger range, vibration, swap and invert options, motion control and light modes.
 - Monitors: brightness (also for all monitors at once), contrast, sharpness, colour preset, red, green and blue, volume, mute and input,

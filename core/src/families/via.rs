@@ -103,21 +103,33 @@ fn read_macros(ch: &mut dyn Channel) -> Result<Option<(usize, Vec<u8>)>> {
 
 fn put_macros(ch: &mut dyn Channel, at: usize, bytes: &[u8]) -> Result<()> {
     let [hi, lo] = (at as u16).to_be_bytes();
-    send(ch, &[&[WRITE_MACROS, hi, lo, bytes.len() as u8], bytes].concat())?;
-    // Its answer says nothing useful. The caller reads everything back.
-    ch.read(Duration::from_millis(300)).map(|_| ())
+    let head = [WRITE_MACROS, hi, lo, bytes.len() as u8];
+    // The answer only says that the piece arrived. The caller reads everything back.
+    for _ in 0..3 {
+        send(ch, &[&head, bytes].concat())?;
+        for _ in 0..4 {
+            let reply = ch.read(Duration::from_millis(700))?;
+            if reply.is_empty() {
+                break;
+            }
+            if reply.starts_with(&head) {
+                return Ok(());
+            }
+        }
+    }
+    Err(ASLEEP.into())
 }
 
-fn send_macros(ch: &mut dyn Channel, old: &[u8], new: &[u8]) -> Result<()> {
+fn send_macros(ch: &mut dyn Channel, new: &[u8]) -> Result<()> {
     let last = new.len() - 1;
     // While the last byte is not zero, the keyboard plays no macro, so a half written one never types.
     put_macros(ch, last, &[0xff])?;
-    for (i, (a, b)) in old[..last].chunks(CHUNK).zip(new[..last].chunks(CHUNK)).enumerate() {
-        if a != b {
-            put_macros(ch, i * CHUNK, b)?;
-        }
+    // Everything, also what stays the same: the Rainy 75 empties the memory at the byte above.
+    for (i, piece) in new[..last].chunks(CHUNK).enumerate() {
+        put_macros(ch, i * CHUNK, piece)?;
     }
-    let ready = read_macros(ch)?.is_some_and(|(_, m)| m[..last] == new[..last]);
+    // The Rainy 75 shows only 0xff until the last byte below, and stores everything then.
+    let ready = read_macros(ch)?.is_some_and(|(_, m)| m[..last] == new[..last] || m.iter().all(|b| *b == 0xff));
     if ready {
         put_macros(ch, last, &[0])?;
     }
@@ -129,10 +141,10 @@ fn write_macros(ch: &mut dyn Channel, new: &[u8]) -> Result<()> {
     if old == new {
         return Ok(());
     }
-    send_macros(ch, &old, new).map_err(|e| {
+    send_macros(ch, new).map_err(|e| {
         // Memory that was never set up cannot be put back as it was, and holds nothing.
         let now = read_macros(ch).ok().flatten().map(|(_, m)| m);
-        let undone = now.is_some_and(|now| now == old || old.ends_with(&[0]) && send_macros(ch, &now, &old).is_ok());
+        let undone = now.is_some_and(|now| now == old) || old.ends_with(&[0]) && send_macros(ch, &old).is_ok();
         if undone { e } else { "The macros could not be stored completely. Wake the keyboard and restore the latest backup.".into() }
     })
 }

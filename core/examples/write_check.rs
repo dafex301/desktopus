@@ -1,7 +1,8 @@
 //! Hardware check for a device: makes one small change, puts it back and
 //! compares every report with the start.
-//! Usage: write_check <vid:pid> <polling|dpi|key|light|color|profile|padlight>
-use desktopus_core::{engine::Engine, hid::SystemBus, model::*, store::Store, Result};
+//! Usage: write_check <vid:pid> <polling|dpi|key|light|color|profile|padlight|macros|macro>
+//! `macros` only reads them. `macro` stores one in an empty place, where no key or button plays it.
+use desktopus_core::{engine::Engine, hid::SystemBus, macros::{Macro, Step}, model::*, store::Store, Result};
 
 /// Wireless mice sleep, so each step gets a few tries.
 fn retry<T>(what: &str, mut step: impl FnMut() -> Result<T>) -> Result<T> {
@@ -21,10 +22,69 @@ fn summary(s: &DeviceState) -> (Vec<Option<u16>>, Option<usize>, Option<u16>) {
     (stages, s.dpi.as_ref().map(|d| d.active + 1), s.polling.as_ref().map(|p| p.hz))
 }
 
+fn slots(s: &DeviceState) -> Result<&[Macro]> {
+    s.macros.as_ref().map(|m| &m.slots[..]).ok_or("No macros were read".into())
+}
+
+fn show(s: &DeviceState) -> Result<()> {
+    for (i, m) in slots(s)?.iter().enumerate() {
+        println!("macro {}: {m:?}", i + 1);
+    }
+    for (id, bytes) in s.raw.iter().filter(|(id, _)| id.starts_with("macro")) {
+        println!("{id}: {} bytes, {}", bytes.len() / 2, bytes.get(..160).unwrap_or(bytes));
+    }
+    Ok(())
+}
+
+fn check_macro(engine: &Engine, key: &str) -> Result<()> {
+    let start = retry("read macros", || engine.load_macros(key))?;
+    show(&start)?;
+    let index = slots(&start)?.iter().rposition(|m| m.steps.is_empty() && !m.foreign).ok_or("No macro is empty, so nothing was tried")?;
+    let backup = retry("backup", || engine.backup(key))?;
+    let macros = |s: &DeviceState| s.raw.iter().filter(|(id, _)| id.starts_with("macro")).map(|(a, b)| (a.clone(), b.clone())).collect::<Vec<_>>();
+    if macros(&backup.state).is_empty() || macros(&backup.state) != macros(&start) {
+        return Err("The backup does not hold the macros, so nothing was tried".into());
+    }
+    // F13, which few programs react to.
+    let steps = vec![Step::Down { key: 0x68 }, Step::Wait { ms: 50 }, Step::Up { key: 0x68 }, Step::Wait { ms: 10 }];
+    let mouse = slots(&start)?.len() == 3;
+    let value = Macro { name: if mouse { "Test".into() } else { String::new() }, steps, times: mouse as u8, ..Default::default() };
+    println!("backup saved: {}\nwriting macro {}: {value:?}", backup.file, index + 1);
+    let changed = engine.apply(key, &[Change::Macro { index, value: value.clone() }], true).and_then(|_| {
+        // Asks the device again, instead of trusting what the write returned.
+        retry("read again", || engine.load_macros(key))
+    });
+    match &changed {
+        Ok(s) => show(s)?,
+        Err(e) => println!("change failed: {e}"),
+    }
+    // Always runs, even when the change reported an error.
+    retry("restore", || engine.restore(key, &backup.file, true))?;
+    let end = retry("read macros", || engine.load_macros(key))?;
+    let changed = changed?;
+    let mut wanted = slots(&start)?.to_vec();
+    wanted[index] = value;
+    let stored = slots(&changed)? == wanted;
+    let same = end.raw == backup.state.raw && end.lighting == backup.state.lighting
+        && end.keymap.as_ref().map(|k| &k.layers) == backup.state.keymap.as_ref().map(|k| &k.layers);
+    println!("only the intended macro changed: {stored}\neverything back to start, byte for byte: {same}");
+    if !stored || !same {
+        show(&end)?;
+        return Err("Check failed".into());
+    }
+    println!("PASS");
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [key, setting] = &args[..] else { return Err("Usage: write_check <vid:pid> <polling|dpi|key|light|color|profile>".into()) };
     let engine = Engine::new(Box::new(SystemBus), Store::system());
+    match setting.as_str() {
+        "macros" => return show(&retry("read macros", || engine.load_macros(key))?),
+        "macro" => return check_macro(&engine, key),
+        _ => {}
+    }
     let backup = retry("backup", || engine.backup(key))?;
     let start = summary(&backup.state);
     let mut expected = start.clone();

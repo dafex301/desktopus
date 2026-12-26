@@ -13,6 +13,8 @@ struct Sim {
     keymap: Vec<u8>,
     /// VIA macros, all in one piece of memory.
     macros: Vec<u8>,
+    /// The real Rainy 75: what was written since the last byte was not zero. It shows only 0xff meanwhile.
+    pending: Option<Vec<u8>>,
     /// The mouse's macros by number, as they are read, and which one was asked for.
     plays: BTreeMap<u8, Vec<u8>>,
     parts: Vec<Vec<u8>>,
@@ -159,10 +161,20 @@ impl Channel for Chan {
             0x0e | 0x0f => {
                 let (at, n) = (u16::from_be_bytes([r[1], r[2]]) as usize, r[3] as usize);
                 assert!(n <= 28);
-                if r[0] == 0x0f && !s.ignore_writes {
-                    s.macros[at..at + n].copy_from_slice(&r[4..4 + n]);
+                let last = s.macros.len() - 1;
+                if r[0] == 0x0e {
+                    r[4..4 + n].copy_from_slice(&s.macros[at..at + n]);
+                } else if !s.ignore_writes {
+                    if (at, n, r[4]) == (last, 1, 0xff) {
+                        s.pending = Some(vec![0xff; last + 1]);
+                        s.macros.fill(0xff);
+                    } else if let Some(p) = &mut s.pending {
+                        p[at..at + n].copy_from_slice(&r[4..4 + n]);
+                        if (at, n, r[4]) == (last, 1, 0) {
+                            s.macros = s.pending.take().unwrap();
+                        }
+                    }
                 }
-                r[4..4 + n].copy_from_slice(&s.macros[at..at + n]);
             }
             c => panic!("unexpected VIA command {c:#x}"),
         }
@@ -693,6 +705,16 @@ fn stores_mouse_macros_and_restores_them() {
     let before = e.store.backups(MOUSE).into_iter().find(|b| b.state.macros.as_ref().is_some_and(|m| m.slots[1].steps.is_empty()));
     e.restore(MOUSE, &before.unwrap().file, true).unwrap();
     assert_eq!(sim.lock().unwrap().plays, empty);
+
+    // The real Ignix F7, where nobody ever made a macro.
+    sim.lock().unwrap().plays = (1..=3).map(|n| (n, [&[9, 131, n][..], &[0xff; 128]].concat())).collect();
+    assert_eq!(e.load_macros(MOUSE).unwrap().macros.unwrap().slots, vec![Macro::default(); 3]);
+    let s = e.apply(MOUSE, &[Change::Macro { index: 2, value: play(6) }], true).unwrap();
+    assert_eq!(s.macros.unwrap().slots, [Macro::default(), Macro::default(), play(6)]);
+    e.restore(MOUSE, &e.store.backups(MOUSE)[0].file, true).unwrap();
+    let sim = sim.lock().unwrap();
+    assert!(sim.plays[&1][3..].iter().all(|b| *b == 0xff), "what nobody touched stays as it was");
+    assert!(sim.plays[&3][3..].iter().all(|b| *b == 0), "and the other is empty");
 }
 
 const PAD: &str = "2dc8:310b";

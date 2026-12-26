@@ -148,7 +148,10 @@ fn ask(ch: &mut dyn Channel, id: u8, len: usize, which: u8, tries: usize, good: 
 
 /// A macro without the bytes around it. Only one that arrives whole counts.
 fn fetch_macro(ch: &mut dyn Channel, number: u8, tries: usize) -> Result<Vec<u8>> {
-    let good = |d: &[u8]| d.len() == MACRO_LEN && d[0] == MACRO && d[2] == number && d[129..] == [sum(&d[3..129])[1], sum(&d[3..129])[0]];
+    // A macro that was never set up is all 0xff, also where its checksum would be.
+    let good = |d: &[u8]| {
+        d.len() == MACRO_LEN && d[0] == MACRO && d[2] == number && (d[129..] == [sum(&d[3..129])[1], sum(&d[3..129])[0]] || d[3..].iter().all(|b| *b == 0xff))
+    };
     ask(ch, MACRO, MACRO_LEN, number, tries, good).map(|d| d[3..129].to_vec())
 }
 
@@ -172,6 +175,9 @@ fn write_macro(ch: &mut dyn Channel, number: u8, old: &[u8], body: &[u8]) -> Res
     if old == body {
         return Ok(());
     }
+    // One that was never set up holds nothing. It cannot be written as it was, so it becomes an empty one.
+    let empty = [0; macros::BODY];
+    let [old, body] = [old, body].map(|b| if macros::blank(b) { &empty } else { b });
     send_macro(ch, number, body).map_err(|e| {
         let undone = fetch_macro(ch, number, 4).is_ok_and(|now| now == old) || send_macro(ch, number, old).is_ok();
         if undone { e } else { "The macro could not be stored completely. Wake the mouse and restore the latest backup.".into() }
@@ -321,7 +327,7 @@ pub fn parse(raw: Raw) -> DeviceState {
 pub fn load_macros(ch: &mut dyn Channel, now: &DeviceState) -> Result<DeviceState> {
     let mut raw = now.raw.clone();
     for n in 1..=MACRO_SLOTS {
-        let body = fetch_macro(ch, n, 3).map_err(|_| "This mouse does not hand out its macros, so Desktopus leaves them alone.")?;
+        let body = fetch_macro(ch, n, 3).map_err(|_| "The mouse did not show its macros, so Desktopus leaves them alone. Move it to wake it up, then try again.")?;
         raw.insert(format!("macro{n}"), hex(&body));
     }
     Ok(parse(raw))

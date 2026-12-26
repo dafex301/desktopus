@@ -162,6 +162,11 @@ const STEPS: usize = 26;
 /// The last 6 bytes travel in a part whose checksum is not certain, so they stay empty.
 const ROOM: usize = 94;
 
+/// Memory of a macro that was never set up.
+pub fn blank(body: &[u8]) -> bool {
+    body.iter().all(|b| *b == 0xff)
+}
+
 /// `old` keeps the bytes this app does not set, such as the light during the macro.
 pub fn to_beken(m: &Macro, old: &[u8]) -> Result<Vec<u8>> {
     let mut steps: Vec<(u8, u32)> = vec![];
@@ -189,7 +194,7 @@ pub fn to_beken(m: &Macro, old: &[u8]) -> Result<Vec<u8>> {
     if bytes.len() > ROOM {
         return Err("This macro is too long for the mouse. It has room for about 23 key presses.".into());
     }
-    let mut out = old.to_vec();
+    let mut out = if blank(old) { vec![0; BODY] } else { old.to_vec() };
     (out[0], out[4]) = (m.mode, m.times);
     out[NAME].fill(0);
     let mut end = m.name.len().min(NAME.len());
@@ -204,6 +209,9 @@ pub fn to_beken(m: &Macro, old: &[u8]) -> Result<Vec<u8>> {
 }
 
 pub fn from_beken(body: &[u8]) -> Macro {
+    if blank(body) {
+        return Macro::default();
+    }
     let name = body[NAME].split(|b| *b == 0).next().unwrap_or_default();
     let (mut steps, mut b) = (vec![], &body[STEPS..]);
     while let [first, key, rest @ ..] = b {
