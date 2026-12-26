@@ -5,6 +5,7 @@ KERNEL=="hidraw*", SUBSYSTEMS=="usb", ENV{ID_USB_INTERFACE_NUM}=="", IMPORT{buil
 
 # Ignix F7 and other mice on this chip
 KERNEL=="hidraw*", ATTRS{idVendor}=="1d57", ATTRS{idProduct}=="fa60", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1d57", ATTRS{idProduct}=="212b", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
 # Rainy 75
 KERNEL=="hidraw*", ATTRS{idVendor}=="320f", ATTRS{idProduct}=="5088", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"
 KERNEL=="hidraw*", ATTRS{idVendor}=="320f", ATTRS{idProduct}=="5055", ENV{ID_USB_INTERFACE_NUM}=="01", TAG+="uaccess"

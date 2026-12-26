@@ -73,6 +73,7 @@ fn guess_kind(list: &[Interface]) -> Option<Kind> {
 
 pub fn scan(bus: &dyn Bus, defs: &[Definition]) -> Result<Vec<Found>> {
     let mut found: Vec<Found> = groups(bus)?.iter().map(|(key, list)| identify(bus, defs, key, list)).collect();
+    drop_idle_receivers(defs, &mut found);
     for (name, percent) in bus.bluetooth_batteries() {
         let battery = Some(Battery { percent, charging: false });
         if let Some(f) = found.iter_mut().find(|f| f.name == name && f.battery.is_none()) {
@@ -97,6 +98,20 @@ pub fn scan(bus: &dyn Bus, defs: &[Definition]) -> Result<Vec<Found>> {
     }
     found.sort_by_key(|f| (f.status == Status::Unknown, f.kind.is_none(), f.name.to_lowercase()));
     Ok(found)
+}
+
+/// A mouse on its cable leaves its receiver silent. That is one mouse, not two.
+fn drop_idle_receivers(defs: &[Definition], found: &mut Vec<Found>) {
+    let ids = |key: &str| key.split_once(':').and_then(|(v, p)| Some((u16::from_str_radix(v, 16).ok()?, u16::from_str_radix(p, 16).ok()?)));
+    let wired: Vec<&Definition> = found
+        .iter()
+        .filter(|f| f.status == Status::Ready && f.connection == Some(Connection::Usb))
+        .filter_map(|f| defs.iter().find(|d| Some(&d.id) == f.definition.as_ref()))
+        .collect();
+    found.retain(|f| {
+        let idle = f.status == Status::Asleep && f.connection == Some(Connection::Receiver);
+        !(idle && ids(&f.key).is_some_and(|(v, p)| wired.iter().any(|d| d.matches.iter().any(|m| m.is(v, p)))))
+    });
 }
 
 /// The system knows Bluetooth. What a device file says about a cable needs the system's word too.

@@ -381,7 +381,7 @@ fn a_device_that_cannot_be_read_back_is_not_changed() {
 
 #[test]
 fn never_takes_a_device_that_desktopus_supports_itself() {
-    let own = [(0x1d57, 0xfa60), (0x1d57, 0xfa55), (0x320f, 0x5055), (0x320f, 0x5088), (0x2dc8, 0x3106)];
+    let own = [(0x1d57, 0xfa60), (0x1d57, 0x212b), (0x1d57, 0xfa55), (0x320f, 0x5055), (0x320f, 0x5088), (0x2dc8, 0x3106)];
     for (vid, pid) in own {
         let (e, _) = engine(Untouched, vec![iface(vid, pid, 1, 0xff00, 1)], "own");
         let f = &e.scan().unwrap()[0];

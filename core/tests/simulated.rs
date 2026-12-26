@@ -1,6 +1,6 @@
 //! Runs the whole engine against simulated devices built from bytes captured
 //! on real hardware. No device is needed.
-use desktopus_core::{definition, engine::Engine, hid::*, macros::{Macro, Step}, model::*, scan::Status, store::Store, Result};
+use desktopus_core::{definition::{self, Connection}, engine::Engine, hid::*, macros::{Macro, Step}, model::*, scan::Status, store::Store, Result};
 use std::sync::{Arc, Mutex};
 use std::{collections::BTreeMap, collections::VecDeque, time::Duration};
 
@@ -560,6 +560,33 @@ fn changes_lighting_saves_it_and_restores_it() {
     let first = e.store.backups("320f:5088").pop().unwrap();
     assert_eq!(e.restore("320f:5088", &first.file, true).unwrap().lighting, Some(old));
     assert_eq!(sim.lock().unwrap().saved_lights, Some([3, 4, 0, 7, 0]));
+}
+
+/// One mouse on its cable, and its receiver still plugged in.
+struct Cable { wired: Fake, receiver: Fake }
+impl Bus for Cable {
+    fn list(&self) -> Result<Vec<Interface>> {
+        Ok([self.receiver.list()?, self.wired.list()?].concat())
+    }
+    fn open(&self, i: &Interface) -> Result<Box<dyn Channel>> {
+        if i.pid == 0x212b { self.wired.open(i) } else { self.receiver.open(i) }
+    }
+}
+
+#[test]
+fn a_mouse_on_its_cable_is_listed_once() {
+    let usb = |pid, page, usage| Interface { bus: Some(Connection::Usb), ..iface(0x1d57, pid, page, usage) };
+    let side = |pid, silent, model| Fake(Arc::new(Mutex::new(Sim { model, silent, ..Default::default() })), vec![usb(pid, 1, 2), usb(pid, 10, 0), usb(pid, 11, 0)]);
+    let scan = |silent, model| {
+        let home = std::env::temp_dir().join(format!("desktopus-test-{}-cable", std::process::id()));
+        let bus = Cable { wired: side(0x212b, false, model), receiver: side(0xfa60, silent, 13) };
+        Engine::new(Box::new(bus), Store::new(home)).scan().unwrap()
+    };
+    let one = scan(true, 13);
+    assert_eq!(one.len(), 1, "{one:?}");
+    assert_eq!((one[0].key.as_str(), one[0].name.as_str(), one[0].status, one[0].connection), ("1d57:212b", "Ignix F7", Status::Ready, Some(Connection::Usb)));
+    assert_eq!(scan(false, 13).len(), 2, "a receiver that answers has a mouse of its own");
+    assert_eq!(scan(true, 99).len(), 2, "an unknown mouse on a cable says nothing about the receiver");
 }
 
 /// How many times the mouse was asked for a report. It stops moving for a moment each time.

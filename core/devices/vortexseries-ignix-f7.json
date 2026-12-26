@@ -11,6 +11,12 @@
       "pid": "fa60",
       "model_byte": 13,
       "connection": "2.4 GHz receiver"
+    },
+    {
+      "vid": "1d57",
+      "pid": "212b",
+      "model_byte": 13,
+      "connection": "USB"
     }
   ],
   "support": {
