@@ -127,15 +127,12 @@ impl Engine {
             _ => return Err("Desktopus cannot read this device yet".into()),
         };
         // Macros are read only when somebody wants to see them, so earlier ones stay.
-        if let Some(old) = self.recall(t).filter(|old| old.macros.is_some()) {
-            if t.remembers() == Some(Family::Via) {
+        if t.remembers() == Some(Family::Via) {
+            if let Some(old) = self.recall(t).filter(|old| old.macros.is_some()) {
                 let count = old.macros.map_or(0, |m| m.slots.len());
                 if let Some(memory) = old.raw.get("macros").and_then(|m| beken::unhex(m)) {
                     state = via::with_macros(state, &memory, count);
                 }
-            } else {
-                state.raw.extend(old.raw.into_iter().filter(|(k, _)| k.starts_with("macro")));
-                state = beken::parse(state.raw);
             }
         }
         self.learn(t, &state, true);
@@ -180,24 +177,23 @@ impl Engine {
         if t.found.status == scan::Status::Asleep || t.remembers() != Some(Family::Beken1d57) {
             return None;
         }
-        self.recall(t).or_else(|| self.store.last(&t.found.key, &Self::slot(t).1))
+        // Read from its reports again, because an older version may have saved more than is known now.
+        self.recall(t).or_else(|| self.store.last(&t.found.key, &Self::slot(t).1).map(|s| beken::parse(s.raw)))
     }
 
     /// What a device held the last time, also while it is asleep. Touches nothing.
     pub fn last(&self, key: &str, definition: &str) -> Option<DeviceState> {
-        self.store.last(key, &self.definition(definition)?.name)
+        let def = self.definition(definition)?;
+        let state = self.store.last(key, &def.name)?;
+        Some(if def.family == Family::Beken1d57 { beken::parse(state.raw) } else { state })
     }
 
     /// Reads the macros too, which takes seconds.
     pub fn load_macros(&self, key: &str) -> Result<DeviceState> {
         let t = self.target(key)?;
-        let now = match self.known_mouse(&t) {
-            Some(now) => now,
-            None => self.read_target(&t)?,
-        };
+        let now = self.read_target(&t)?;
         let state = match t.remembers() {
             Some(Family::Via) if now.macros_unread || now.macros.is_some() => via::load_macros(&mut *via::open(&*self.bus, &t.list)?, now)?,
-            Some(Family::Beken1d57) => beken::load_macros(&mut *beken::open(&*self.bus, &t.list)?, &now)?,
             _ => return Err("Desktopus knows no macros on this device".into()),
         };
         self.learn(&t, &state, true);

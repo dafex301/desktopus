@@ -16,8 +16,7 @@
 **Mouse protocol**
 
 - [attack-shark-x11-driver](https://github.com/HarukaYamamoto0/attack-shark-x11-driver) by
-  HarukaYamamoto0 (MIT). The DPI code table in `core/src/families/paw3311.rs` comes from it,
-  and so do the facts about macros.
+  HarukaYamamoto0 (MIT). The DPI code table in `core/src/families/paw3311.rs` comes from it.
 - [attack-shark-x11-windows](https://github.com/omarbhl/attack-shark-x11-windows) by omarbhl (MIT),
   for its protocol notes.
 - [mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) by the OpenMouse Project

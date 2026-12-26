@@ -1,6 +1,6 @@
 //! Hardware check for a device: makes one small change, puts it back and
 //! compares every report with the start.
-//! Usage: write_check <vid:pid> <polling|dpi|key|light|color|profile|padlight|macros|macro>
+//! Usage: write_check <vid:pid> <polling|dpi|key|light|color|profile|padlight|button|power|stage|macros|macro>
 //! `macros` only reads them. `macro` stores one in an empty place, where no key or button plays it.
 use desktopus_core::{engine::Engine, hid::SystemBus, macros::{Macro, Step}, model::*, store::Store, Result};
 
@@ -47,8 +47,7 @@ fn check_macro(engine: &Engine, key: &str) -> Result<()> {
     }
     // F13, which few programs react to.
     let steps = vec![Step::Down { key: 0x68 }, Step::Wait { ms: 50 }, Step::Up { key: 0x68 }, Step::Wait { ms: 10 }];
-    let mouse = slots(&start)?.len() == 3;
-    let value = Macro { name: if mouse { "Test".into() } else { String::new() }, steps, times: mouse as u8, ..Default::default() };
+    let value = Macro { steps, ..Default::default() };
     println!("backup saved: {}\nwriting macro {}: {value:?}", backup.file, index + 1);
     let changed = engine.apply(key, &[Change::Macro { index, value: value.clone() }], true).and_then(|_| {
         // Asks the device again, instead of trusting what the write returned.
@@ -138,6 +137,24 @@ fn main() -> Result<()> {
             pad.light = Some(code);
             Change::Light { code }
         }
+        "button" => {
+            // The two side buttons do the same for a moment.
+            let button = |code| expected_state.buttons.iter().position(|b| b.code == code).ok_or("No side buttons");
+            let (at, _) = (button(5)?, button(6)?);
+            expected_state.buttons[at].code = 6;
+            Change::Button { slot: expected_state.buttons[at].slot, code: 6, modifier: 0, key: 0 }
+        }
+        "power" => {
+            let power = expected_state.power.as_mut().ok_or("This device has no sleep time")?;
+            power.sleep_seconds += if power.sleep_seconds < 1800 { 30 } else { 0 };
+            Change::Power(power.clone())
+        }
+        "stage" => {
+            let index = expected_state.dpi.as_ref().ok_or("This device has no DPI")?.stages.len() - 1;
+            let color = "#010203".to_string();
+            expected_state.dpi.as_mut().unwrap().stages[index].color = color.clone();
+            Change::StageColor { index, color }
+        }
         _ => return Err("The setting must be polling, dpi, key, light, color or profile".into()),
     };
     println!("backup saved: {}\nstart:         {start:?}\nchange:        {change:?}", backup.file);
@@ -161,9 +178,14 @@ fn main() -> Result<()> {
     println!("keymap back to start: {}", keys(&end) == keys(&backup.state));
     let profiles = |s: &DeviceState| s.controller.as_ref().map(|c| (c.profiles.clone(), c.light));
     println!("profiles back to start: {}", profiles(&end) == profiles(&backup.state));
+    let small = |s: &DeviceState| {
+        let colors: Vec<_> = s.dpi.iter().flat_map(|d| &d.stages).map(|s| format!("{:?}", s.color)).collect();
+        (s.buttons.iter().map(|b| (b.slot, b.code, b.modifier, b.key)).collect::<Vec<_>>(), s.power.as_ref().map(|p| (p.sleep_seconds, p.debounce_ms)), colors)
+    };
     let changed = changed?;
+    println!("buttons, sleep, colors: {:?}\n                     -> {:?}", small(&backup.state), small(&changed));
     let changed_right = summary(&changed) == expected && keys(&changed) == keys(&expected_state) && changed.lighting == expected_state.lighting
-        && profiles(&changed) == profiles(&expected_state);
+        && profiles(&changed) == profiles(&expected_state) && small(&changed) == small(&expected_state);
     println!("only the intended setting changed: {changed_right}");
     if !changed_right || end.raw != backup.state.raw || keys(&end) != keys(&backup.state) || end.lighting != backup.state.lighting {
         return Err("Check failed".into());

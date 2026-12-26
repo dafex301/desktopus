@@ -432,8 +432,8 @@ test("a recording lets go of every key and keeps pauses only when asked", () => 
 });
 
 test("macros are read only when asked for, and an undo brings the old one back", async () => {
-  const none = { name: "", steps: [], mode: 0, times: 0, foreign: false };
-  const macros = { slots: [none, none], text: false, repeats: true };
+  const none = { steps: [], foreign: false };
+  const macros = { slots: [none, none] };
   const { controller, keymap, lighting, settings, ...plain } = structuredClone(STATE);
   let state = { ...plain, macros_unread: true };
   const w = world({ ...DEVICE, untried: [] }, (c, a) => {
@@ -452,5 +452,5 @@ test("macros are read only when asked for, and an undo brings the old one back",
   assert.equal(reset.disabled, false);
   await w.hid.list();
   await page.close();
-  assert.deepEqual(w.of("apply")[0].changes, [{ type: "macro", index: 0, value: { ...none, steps, times: 1 } }]);
+  assert.deepEqual(w.of("apply")[0].changes, [{ type: "macro", index: 0, value: { ...none, steps } }]);
 });

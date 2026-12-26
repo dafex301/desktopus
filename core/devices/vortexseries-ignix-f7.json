@@ -16,7 +16,7 @@
   "support": {
     "read_tested": true,
     "write_tested": true,
-    "untried": ["mouse_buttons", "power", "stage_colors", "macros"]
+    "untried": []
   },
   "mouse_buttons": [
     {"slot": 0, "place": "left"},

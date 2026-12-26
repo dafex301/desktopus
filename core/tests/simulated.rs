@@ -15,11 +15,7 @@ struct Sim {
     macros: Vec<u8>,
     /// The real Rainy 75: what was written since the last byte was not zero. It shows only 0xff meanwhile.
     pending: Option<Vec<u8>>,
-    /// The mouse's macros by number, as they are read, and which one was asked for.
-    plays: BTreeMap<u8, Vec<u8>>,
-    parts: Vec<Vec<u8>>,
     asked: usize,
-    which: u8,
     /// Brightness, effect, speed, hue, saturation; then what was saved.
     lights: [u8; 5],
     saved_lights: Option<[u8; 5]>,
@@ -199,21 +195,7 @@ impl Channel for Chan {
         if d[0] == 0xa0 {
             assert_eq!(d.len(), 8);
             s.staged = Some(d[1]);
-            s.which = d[4];
             s.asked += 1;
-        } else if d[0] == 9 {
-            assert_eq!((d.len(), d[1], d[3] as usize), (64, 64, s.parts.len()));
-            s.sent.push(d.to_vec());
-            s.parts.push(d.to_vec());
-            if s.parts.len() == 3 {
-                let parts = std::mem::take(&mut s.parts);
-                let body = [&parts[0][4..], &parts[1][4..], &parts[2][4..10]].concat();
-                let sum = |b: &[u8]| b.iter().map(|b| *b as u16).sum::<u16>();
-                assert_eq!(parts[2][10..12], sum(&body[..125]).to_be_bytes());
-                if !s.ignore_writes {
-                    s.plays.insert(d[2], [&[9, 64, d[2]], &body[..], &sum(&body).to_le_bytes()].concat());
-                }
-            }
         } else {
             assert!([4, 5, 6, 8].contains(&d[0]), "report {:#x} must never be written", d[0]);
             assert_eq!(d.len(), s.reports[&d[0]].len());
@@ -242,10 +224,6 @@ impl Channel for Chan {
             return Ok(vec![0xa0, 1, 0, 0, 0, 0, 0, 0]);
         }
         assert_eq!(s.staged, Some(id), "read without asking first");
-        if id == 9 {
-            // A mouse without macros answers with something else.
-            return Ok(s.plays.get(&s.which).cloned().unwrap_or(vec![0xff; len]));
-        }
         assert_eq!(len, s.reports[&id].len(), "length must be exact");
         Ok(s.reports[&id].clone())
     }
@@ -462,8 +440,6 @@ fn changes_mouse_buttons_sleep_and_stage_colours_and_restores_them() {
     let old = e.read(MOUSE).unwrap();
     assert_eq!(old.power, Some(Power { sleep_seconds: 30, debounce_ms: 8 }));
     let side = |code, modifier, key| Change::Button { slot: 4, code, modifier, key };
-    // Not tried on a real mouse yet, so it needs permission; polling does not.
-    assert!(e.apply(MOUSE, &[side(0x18, 0, 0)], false).unwrap_err().contains("Nobody has tested"));
     let changes = [
         side(0x11, 1, 6), // Ctrl + C
         Change::Power(Power { sleep_seconds: 300, debounce_ms: 4 }),
@@ -494,10 +470,18 @@ fn changes_mouse_buttons_sleep_and_stage_colours_and_restores_them() {
         assert!(e.apply(MOUSE, &[bad.clone()], true).is_err(), "{bad:?}");
     }
 
-    // A mouse with another button order gets its old buttons back.
+    // Report 0x09 is never sent: the real mouse stays silent on it.
+    assert!(!old.macros_unread && e.load_macros(MOUSE).is_err());
+    assert!(e.apply(MOUSE, &[Change::Macro { index: 0, value: play(6) }], true).is_err());
+
+    // The real Ignix F7 keeps the order it is given, and that is what is sent first.
     let before = sim.lock().unwrap().reports[&8].clone();
     sim.lock().unwrap().plain_order = true;
-    assert!(e.apply(MOUSE, &[side(0x18, 0, 0)], true).unwrap_err().contains("put the old buttons back"));
+    sim.lock().unwrap().sent.clear();
+    let s = e.apply(MOUSE, &[side(0x18, 0, 0)], true).unwrap();
+    assert_eq!((s.buttons[4].code, sim.lock().unwrap().sent.len()), (0x18, 1));
+    assert_eq!(sim.lock().unwrap().reports[&8].iter().zip(&before).skip(3).take(54).filter(|(a, b)| a != b).count(), 1);
+    e.restore(MOUSE, &first.file, true).unwrap();
     assert_eq!(sim.lock().unwrap().reports[&8], before);
 }
 
@@ -641,7 +625,7 @@ fn light_follows_a_slider_and_is_stored_once() {
 }
 
 fn play(key: u8) -> Macro {
-    Macro { steps: vec![Step::Down { key: 0xe0 }, Step::Wait { ms: 20 }, Step::Down { key }, Step::Wait { ms: 20 }, Step::Up { key }, Step::Wait { ms: 20 }, Step::Up { key: 0xe0 }, Step::Wait { ms: 10 }], times: 1, ..Default::default() }
+    Macro { steps: vec![Step::Down { key: 0xe0 }, Step::Wait { ms: 20 }, Step::Down { key }, Step::Wait { ms: 20 }, Step::Up { key }, Step::Wait { ms: 20 }, Step::Up { key: 0xe0 }, Step::Wait { ms: 10 }], ..Default::default() }
 }
 
 #[test]
@@ -658,7 +642,9 @@ fn stores_keyboard_macros_and_restores_them() {
     assert_eq!((m.slots.len(), &m.slots[0].steps[..]), (16, &[Step::Text { text: "hello".into() }][..]));
     sim.lock().unwrap().sent.clear();
 
-    let new = Macro { times: 0, ..play(6) };
+    let new = play(6);
+    // Nobody has seen one play on a real keyboard yet, so it needs permission.
+    assert!(e.apply("320f:5088", &[Change::Macro { index: 1, value: new.clone() }], false).unwrap_err().contains("Nobody has tested"));
     let s = e.apply("320f:5088", &[Change::Macro { index: 1, value: new.clone() }, Change::Key { layer: 0, row: 0, col: 3, code: 0x7701 }], true).unwrap();
     let after = s.macros.unwrap();
     let first = e.store.backups("320f:5088").remove(0);
@@ -678,43 +664,6 @@ fn stores_keyboard_macros_and_restores_them() {
 
     sim.lock().unwrap().ignore_writes = true;
     assert!(e.apply("320f:5088", &[Change::Macro { index: 1, value: new }], true).unwrap_err().contains("kept"));
-}
-
-#[test]
-fn stores_mouse_macros_and_restores_them() {
-    let (e, sim) = mouse(13, "macros-mouse");
-    let s = e.read(MOUSE).unwrap();
-    assert!(s.macros.is_none() && s.macros_unread && s.actions.iter().all(|a| a.name != "Macro"));
-    assert!(e.load_macros(MOUSE).unwrap_err().contains("leaves them alone"));
-    let bind = Change::Button { slot: 5, code: 0x12, modifier: 0, key: 2 };
-    for change in [bind.clone(), Change::Macro { index: 1, value: play(6) }] {
-        assert!(e.apply(MOUSE, &[change], true).unwrap_err().contains("Read the macros"));
-    }
-    assert!(sim.lock().unwrap().sent.is_empty(), "what cannot be read is never written");
-
-    let empty: BTreeMap<u8, Vec<u8>> = (1..=3).map(|n| (n, [&[9, 64, n][..], &[0; 128]].concat())).collect();
-    sim.lock().unwrap().plays = empty.clone();
-    e.load_macros(MOUSE).unwrap();
-    let s = e.apply(MOUSE, &[Change::Macro { index: 1, value: play(6) }, bind], true).unwrap();
-    assert_eq!(s.macros.unwrap().slots, [Macro::default(), play(6), Macro::default()]);
-    let b = s.buttons.iter().find(|b| b.slot == 5).unwrap();
-    assert_eq!((b.action.as_str(), b.key), ("Macro", 2));
-    assert!(e.apply(MOUSE, &[Change::Button { slot: 5, code: 0x12, modifier: 0, key: 4 }], true).is_err());
-    assert!(e.apply(MOUSE, &[Change::Macro { index: 3, value: play(6) }], true).is_err());
-
-    let before = e.store.backups(MOUSE).into_iter().find(|b| b.state.macros.as_ref().is_some_and(|m| m.slots[1].steps.is_empty()));
-    e.restore(MOUSE, &before.unwrap().file, true).unwrap();
-    assert_eq!(sim.lock().unwrap().plays, empty);
-
-    // The real Ignix F7, where nobody ever made a macro.
-    sim.lock().unwrap().plays = (1..=3).map(|n| (n, [&[9, 131, n][..], &[0xff; 128]].concat())).collect();
-    assert_eq!(e.load_macros(MOUSE).unwrap().macros.unwrap().slots, vec![Macro::default(); 3]);
-    let s = e.apply(MOUSE, &[Change::Macro { index: 2, value: play(6) }], true).unwrap();
-    assert_eq!(s.macros.unwrap().slots, [Macro::default(), Macro::default(), play(6)]);
-    e.restore(MOUSE, &e.store.backups(MOUSE)[0].file, true).unwrap();
-    let sim = sim.lock().unwrap();
-    assert!(sim.plays[&1][3..].iter().all(|b| *b == 0xff), "what nobody touched stays as it was");
-    assert!(sim.plays[&3][3..].iter().all(|b| *b == 0), "and the other is empty");
 }
 
 const PAD: &str = "2dc8:310b";

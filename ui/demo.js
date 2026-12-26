@@ -104,7 +104,7 @@ states["046d:c099"] = {
 }
 states["1b1c:1bdc"] = { firmware: "5.6", dpi: { active: 0, min: 1200, max: 1200, stages: [{ dpi: 1200, enabled: true, color: "" }] }, polling: { hz: 1000, options: [] }, buttons: [], keymap: null, locked: ["dpi", "polling"],
   settings: [text("Device", "In use by another program", "Its own settings are not active now.")] };
-for (const key of ["1d57:fa60", "320f:5088"]) states[key].macros_unread = true;
+states["320f:5088"].macros_unread = true;
 for (const key of ["demo:mouse", "demo:sleeper", "demo:stubborn"]) states[key] = structuredClone(states["1d57:fa60"]);
 states["demo:keyboard"] = states["320f:5088"];
 const saves = {}; // device -> [{ file, saved_at, state }]
@@ -120,11 +120,10 @@ const calls = {
   last_state: () => null,
   read_macros: ({ key }) => {
     awake(key);
-    const mouse = !states[key].keymap;
-    const none = { name: "", steps: [], mode: 0, times: 0, foreign: false };
+    const none = { steps: [], foreign: false };
     const copy = [["down", 0xe0], ["down", 6], ["up", 6], ["up", 0xe0]].flatMap(([type, key]) => [{ type, key }, { type: "wait", ms: 20 }]);
-    const macros = { slots: Array.from({ length: mouse ? 3 : 16 }, (_, i) => (i ? none : { ...none, name: mouse ? "Copy" : "", steps: copy, times: mouse ? 1 : 0 })), text: !mouse, repeats: mouse };
-    states[key] = { ...states[key], macros_unread: false, macros, actions: mouse ? [...states[key].actions, { code: 0x12, name: "Macro" }] : states[key].actions };
+    const macros = { slots: Array.from({ length: 16 }, (_, i) => (i ? none : { ...none, steps: copy })) };
+    states[key] = { ...states[key], macros_unread: false, macros };
     return structuredClone(states[key]);
   },
   read: ({ key }) => { awake(key); return structuredClone(states[key]); },

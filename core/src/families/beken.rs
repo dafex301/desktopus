@@ -2,10 +2,12 @@
 //! be requested through report 0xA0 before each read.
 //!
 //! Report 0x10 enters the bootloader on this platform. Only the ids in
-//! `READABLE` and `WRITABLE`, and the macro report, ever leave this module.
+//! `READABLE` and `WRITABLE` ever leave this module.
+//!
+//! There are no macros here. Similar mice store them through report 0x09, but the real
+//! Ignix F7 confirms every other report and stays silent on that one, storing nothing.
 use super::paw3311::CODES;
 use crate::hid::{Bus, Channel, Interface};
-use crate::macros::{self, Macros};
 use crate::model::*;
 use crate::Result;
 use std::collections::BTreeMap;
@@ -24,17 +26,9 @@ const FIRMWARE: u8 = 0x0b;
 const READABLE: [(u8, usize); 5] = [(FIRMWARE, 8), (DPI, 56), (POLLING, 9), (BUTTONS, 59), (POWER, 15)];
 const WRITABLE: [u8; 4] = [DPI, POLLING, BUTTONS, POWER];
 
-/// One macro. Read as 131 bytes, written as three parts of 64.
-const MACRO: u8 = 0x09;
-const MACRO_LEN: usize = 131;
-/// The macros Desktopus offers. The mouse finds one by its number, and these are 1 to 3.
-const MACRO_SLOTS: u8 = 3;
-
 const LEFT_CLICK: u8 = 0x02;
 const SHORTCUT: u8 = 0x11;
-const PLAY: u8 = 0x12;
 /// What a button may be set to. The wireless switch is left out: a button that already has it keeps it.
-/// Macros come on top when the mouse shows that it has them.
 const ACTIONS: [(u8, &str); 24] = [
     (LEFT_CLICK, "Left click"),
     (0x03, "Right click"),
@@ -61,7 +55,7 @@ const ACTIONS: [(u8, &str); 24] = [
     (0x28, "Next polling rate"),
     (0x01, "Nothing"),
 ];
-/// The receiver hands out the button table in another order than it accepts.
+/// Some receivers are said to hand out the button table in another order than they accept. The Ignix F7 does not.
 /// Entry N names the place, when reading, of place N when writing; none is unused.
 const BUTTON_ORDER: [Option<usize>; 18] = [
     Some(0), Some(1), Some(2), Some(3), None, Some(7), Some(4), Some(5), Some(8),
@@ -117,14 +111,13 @@ pub fn open(bus: &dyn Bus, interfaces: &[Interface]) -> Result<Box<dyn Channel>>
 
 fn fetch(ch: &mut dyn Channel, id: u8) -> Result<Vec<u8>> {
     let len = READABLE.iter().find(|r| r.0 == id).ok_or("Report not allowed")?.1;
-    ask(ch, id, len, 1, 8, |d| intact(id, d))
+    ask(ch, id, len, 8, |d| intact(id, d))
 }
 
-/// `which`: the profile, or the number of a macro.
-fn ask(ch: &mut dyn Channel, id: u8, len: usize, which: u8, tries: usize, good: impl Fn(&[u8]) -> bool) -> Result<Vec<u8>> {
+fn ask(ch: &mut dyn Channel, id: u8, len: usize, tries: usize, good: impl Fn(&[u8]) -> bool) -> Result<Vec<u8>> {
     for _ in 0..tries {
         // The first request after a pause is often refused, so errors just retry.
-        if ch.set_feature(&[0xa0, id, len as u8, 0, which, 0, 0, 0]).is_err() {
+        if ch.set_feature(&[0xa0, id, len as u8, 0, 1, 0, 0, 0]).is_err() {
             ch.pause(Duration::from_millis(250));
             continue;
         }
@@ -144,44 +137,6 @@ fn ask(ch: &mut dyn Channel, id: u8, len: usize, which: u8, tries: usize, good: 
         ch.pause(Duration::from_millis(500));
     }
     Err("The mouse did not answer. Move it to wake it up, then try again.".into())
-}
-
-/// A macro without the bytes around it. Only one that arrives whole counts.
-fn fetch_macro(ch: &mut dyn Channel, number: u8, tries: usize) -> Result<Vec<u8>> {
-    // A macro that was never set up is all 0xff, also where its checksum would be.
-    let good = |d: &[u8]| {
-        d.len() == MACRO_LEN && d[0] == MACRO && d[2] == number && (d[129..] == [sum(&d[3..129])[1], sum(&d[3..129])[0]] || d[3..].iter().all(|b| *b == 0xff))
-    };
-    ask(ch, MACRO, MACRO_LEN, number, tries, good).map(|d| d[3..129].to_vec())
-}
-
-fn send_macro(ch: &mut dyn Channel, number: u8, body: &[u8]) -> Result<()> {
-    let mut parts = [[0u8; 64]; 3];
-    for (i, (part, bytes)) in parts.iter_mut().zip(body.chunks(60)).enumerate() {
-        part[..4].copy_from_slice(&[MACRO, 64, number, i as u8]);
-        part[4..4 + bytes.len()].copy_from_slice(bytes);
-    }
-    // The last byte of the steps is left out, as in the research. Macros made here keep it empty.
-    parts[2][10..12].copy_from_slice(&sum(&body[..macros::BODY - 1]));
-    for part in &parts {
-        ch.set_feature(part)?;
-        ch.pause(Duration::from_millis(150));
-    }
-    ch.pause(Duration::from_millis(1000));
-    if fetch_macro(ch, number, 4)? == body { Ok(()) } else { Err("The mouse kept its old macro".into()) }
-}
-
-fn write_macro(ch: &mut dyn Channel, number: u8, old: &[u8], body: &[u8]) -> Result<()> {
-    if old == body {
-        return Ok(());
-    }
-    // One that was never set up holds nothing. It cannot be written as it was, so it becomes an empty one.
-    let empty = [0; macros::BODY];
-    let [old, body] = [old, body].map(|b| if macros::blank(b) { &empty } else { b });
-    send_macro(ch, number, body).map_err(|e| {
-        let undone = fetch_macro(ch, number, 4).is_ok_and(|now| now == old) || send_macro(ch, number, old).is_ok();
-        if undone { e } else { "The macro could not be stored completely. Wake the mouse and restore the latest backup.".into() }
-    })
 }
 
 fn sum(data: &[u8]) -> [u8; 2] {
@@ -241,7 +196,6 @@ fn parse_polling(d: &[u8]) -> Option<Polling> {
 
 fn action_name(code: u8) -> String {
     match code {
-        PLAY => "Macro".into(),
         0x3c => "Switch connection".into(),
         _ => ACTIONS.iter().find(|a| a.0 == code).map_or(format!("Unknown (0x{code:02x})"), |a| a.1.into()),
     }
@@ -273,12 +227,7 @@ fn kept(raw: &Raw, id: u8) -> Result<Vec<u8>> {
     raw.get(&name_of(id)).and_then(|t| unhex(t)).filter(|d| intact(id, d)).ok_or("This mouse has no such setting".into())
 }
 
-fn kept_macro(raw: &Raw, number: u8) -> Result<Vec<u8>> {
-    let body = raw.get(&format!("macro{number}")).and_then(|t| unhex(t)).filter(|b| b.len() == macros::BODY);
-    body.ok_or("Read the macros of this mouse first".into())
-}
-
-/// Reads everything but the macros. The mouse stops moving for a moment at each report, so do it seldom.
+/// Reads everything. The mouse stops moving for a moment at each report, so do it seldom.
 pub fn read(ch: &mut dyn Channel) -> Result<DeviceState> {
     let mut raw = Raw::new();
     for (id, _) in READABLE {
@@ -312,25 +261,8 @@ pub fn parse(raw: Raw) -> DeviceState {
             .collect();
         state.actions = ACTIONS.iter().map(|a| Named { code: a.0 as u32, name: a.1.into() }).collect();
     }
-    match (1..=MACRO_SLOTS).map(|n| kept_macro(&raw, n)).collect::<Result<Vec<_>>>() {
-        Ok(all) => {
-            state.macros = Some(Macros { slots: all.iter().map(|b| macros::from_beken(b)).collect(), text: false, repeats: true });
-            state.actions.push(Named { code: PLAY as u32, name: "Macro".into() });
-        }
-        Err(_) => state.macros_unread = true,
-    }
     state.raw = raw;
     state
-}
-
-/// Adds the macros to `now`. Where a mouse does not hand them out, nothing is ever written, because nothing could be put back.
-pub fn load_macros(ch: &mut dyn Channel, now: &DeviceState) -> Result<DeviceState> {
-    let mut raw = now.raw.clone();
-    for n in 1..=MACRO_SLOTS {
-        let body = fetch_macro(ch, n, 3).map_err(|_| "The mouse did not show its macros, so Desktopus leaves them alone. Move it to wake it up, then try again.")?;
-        raw.insert(format!("macro{n}"), hex(&body));
-    }
-    Ok(parse(raw))
 }
 
 /// Reads again only what the changes touch, so that nothing is built on an old value.
@@ -346,18 +278,7 @@ pub fn refresh(ch: &mut dyn Channel, now: &DeviceState, changes: &[Change]) -> R
     for id in WRITABLE.into_iter().filter(|w| changes.iter().any(|c| id(c) == Some(*w))) {
         raw.insert(name_of(id), hex(&fetch(ch, id)?));
     }
-    for change in changes {
-        if let Change::Macro { index, .. } = change {
-            let number = slot(*index)?;
-            kept_macro(&raw, number)?;
-            raw.insert(format!("macro{number}"), hex(&fetch_macro(ch, number, 4)?));
-        }
-    }
     Ok(parse(raw))
-}
-
-fn slot(index: usize) -> Result<u8> {
-    u8::try_from(index + 1).ok().filter(|n| *n <= MACRO_SLOTS).ok_or("That macro does not exist on this mouse".into())
 }
 
 /// Edits the DPI report in place, so bytes we do not understand stay as they are.
@@ -431,19 +352,13 @@ fn plan(raw: &Raw, changes: &[Change]) -> Result<Vec<Vec<u8>>> {
                 if *slot >= 18 || d[at] == 0 || d[at] == 0x3c {
                     return Err("That button cannot be changed".into());
                 }
-                if *code == PLAY {
-                    if *modifier != 0 || !(1..=MACRO_SLOTS).contains(key) {
-                        return Err("That macro does not exist on this mouse".into());
-                    }
-                    kept_macro(raw, *key)?;
-                    d[at..at + 3].copy_from_slice(&[PLAY, 0, *key]);
-                    continue;
-                }
                 let shortcut = *code == SHORTCUT;
                 if !ACTIONS.iter().any(|a| a.0 == *code) || *modifier > 15 || shortcut != (*key >= 4 && *key <= 0xe7) || (!shortcut && *modifier != 0) {
                     return Err("That button setting does not exist on this mouse".into());
                 }
                 d[at..at + 3].copy_from_slice(&[*code, *modifier, *key]);
+                let check = sum(&d[3..57]);
+                d[57..59].copy_from_slice(&check);
             }
             Change::Power(p) => {
                 let (sleep, debounce) = (p.sleep_seconds / 30, p.debounce_ms / 2);
@@ -463,7 +378,6 @@ fn plan(raw: &Raw, changes: &[Change]) -> Result<Vec<Vec<u8>>> {
                 d[4] = !code;
                 polling = Some(d);
             }
-            Change::Macro { .. } => {}
             _ => return Err("This mouse has no such setting".into()),
         }
     }
@@ -472,7 +386,7 @@ fn plan(raw: &Raw, changes: &[Change]) -> Result<Vec<Vec<u8>>> {
             return Err("One button must stay the left click, or you could not click any more".into());
         }
     }
-    Ok(dpi.into_iter().chain(polling).chain(power).chain(buttons.map(|d| to_write_order(&d))).collect())
+    Ok(dpi.into_iter().chain(polling).chain(power).chain(buttons).collect())
 }
 
 /// `before`: the report the mouse holds. Returns what it holds after that.
@@ -493,27 +407,37 @@ fn send(ch: &mut dyn Channel, before: &[u8], report: &[u8]) -> Result<Vec<u8>> {
         if same(id, &now, report) {
             return Ok(now);
         }
-        if id == BUTTONS && now[3..57] == report[3..57] && now != before {
-            // This model uses one order for both. Put the table back as it was.
-            ch.set_feature(before)?;
-            ch.pause(Duration::from_millis(1000));
-            let undone = fetch(ch, id)? == before;
-            return Err(if undone {
-                "This mouse stores its buttons in another order. Desktopus put the old buttons back.".into()
-            } else {
-                "This mouse stores its buttons in another order. Restore the latest backup in the maker's app.".into()
-            });
+        if id == BUTTONS && now[3..57] != before[3..57] {
+            return send_reordered(ch, before, report);
         }
         last = "The mouse kept its old setting".into();
     }
     Err(last)
 }
 
+/// For a mouse that just stored a button table in another order than it was sent.
+fn send_reordered(ch: &mut dyn Channel, before: &[u8], report: &[u8]) -> Result<Vec<u8>> {
+    let mut put = |d: &[u8], wanted: &[u8]| -> Result<Option<Vec<u8>>> {
+        ch.set_feature(d)?;
+        ch.pause(Duration::from_millis(1000));
+        Ok(Some(fetch(ch, BUTTONS)?).filter(|now| same(BUTTONS, now, wanted)))
+    };
+    if let Ok(Some(now)) = put(&to_write_order(report), report) {
+        return Ok(now);
+    }
+    let undone = matches!(put(&to_write_order(before), before), Ok(Some(_))) || matches!(put(before, before), Ok(Some(_)));
+    Err(if undone {
+        "This mouse stores its buttons in another order. Desktopus put the old buttons back.".into()
+    } else {
+        "This mouse stores its buttons in another order. Restore the latest backup in the maker's app.".into()
+    })
+}
+
 fn same(id: u8, a: &[u8], b: &[u8]) -> bool {
     match id {
         // Byte 7 may come back as a copy of byte 6, which also moves the checksum.
         DPI => a[3..7] == b[3..7] && a[8..50] == b[8..50],
-        BUTTONS => to_write_order(a)[3..57] == b[3..57],
+        BUTTONS => a[3..57] == b[3..57],
         POWER => a[3..11] == b[3..11],
         _ => a[3..5] == b[3..5],
     }
@@ -522,19 +446,7 @@ fn same(id: u8, a: &[u8], b: &[u8]) -> bool {
 /// `now` comes from `refresh`. Returns what the mouse holds after the changes, as it was read back.
 pub fn apply(ch: &mut dyn Channel, now: &DeviceState, changes: &[Change]) -> Result<DeviceState> {
     let mut raw = now.raw.clone();
-    let mut bodies = vec![];
-    for change in changes {
-        let Change::Macro { index, value } = change else { continue };
-        value.check(true)?;
-        let number = slot(*index)?;
-        let old = kept_macro(&raw, number)?;
-        bodies.push((number, macros::to_beken(value, &old)?, old));
-    }
     let reports = plan(&raw, changes)?;
-    for (number, body, old) in bodies {
-        write_macro(ch, number, &old, &body)?;
-        raw.insert(format!("macro{number}"), hex(&body));
-    }
     for report in reports {
         let old = kept(&raw, report[0])?;
         if !same(report[0], &old, &report) {
@@ -555,14 +467,7 @@ pub fn restore(ch: &mut dyn Channel, saved: &DeviceState) -> Result<()> {
             return Err("This backup is incomplete".into());
         };
         let report = unhex(text).filter(|r| intact(id, r)).ok_or("This backup is damaged")?;
-        reports.push(if id == BUTTONS { to_write_order(&report) } else { report });
-    }
-    // Before the buttons that play them. Backups from before macro support hold none.
-    for number in 1..=MACRO_SLOTS {
-        let Some(text) = saved.raw.get(&format!("macro{number}")) else { continue };
-        let body = unhex(text).filter(|b| b.len() == macros::BODY).ok_or("This backup is damaged")?;
-        let old = fetch_macro(ch, number, 4)?;
-        write_macro(ch, number, &old, &body)?;
+        reports.push(report);
     }
     for report in reports {
         let old = fetch(ch, report[0])?;

@@ -206,7 +206,7 @@ pub fn read(ch: &mut dyn Channel, board: &Keyboard) -> Result<DeviceState> {
 /// Puts macros that were read earlier into a state that was read without them.
 pub fn with_macros(mut state: DeviceState, memory: &[u8], count: usize) -> DeviceState {
     let slots = macros::split(memory, count).iter().map(|m| macros::from_via(m)).collect();
-    state.macros = Some(Macros { slots, text: true, repeats: false });
+    state.macros = Some(Macros { slots });
     state.macros_unread = false;
     state.raw.insert("macros".into(), super::beken::hex(memory));
     state
@@ -238,7 +238,7 @@ pub fn apply(ch: &mut dyn Channel, board: &Keyboard, now: &DeviceState, changes:
     for change in changes {
         match *change {
             Change::Macro { index, ref value } => {
-                value.check(false)?;
+                value.check()?;
                 if plays.is_none() {
                     let found = if version(ch, 3)? >= MACROS_SINCE { read_macros(ch)? } else { None };
                     let (count, memory) = found.ok_or("This keyboard has no macros")?;

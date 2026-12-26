@@ -1,4 +1,4 @@
-// Macros: keys that one key or button plays. They are stored in the device.
+// Macros: keys that one key plays. They are stored in the device.
 import { add, row } from "../controls.js";
 import { el } from "../dom.js";
 import { choose, tab } from "./parts.js";
@@ -17,7 +17,6 @@ export const USAGE = new Map([
   ...Array.from({ length: 12 }, (_, i) => [`F${i + 13}`, 0x68 + i]),
   ...["ControlLeft", "ShiftLeft", "AltLeft", "MetaLeft", "ControlRight", "ShiftRight", "AltRight", "MetaRight"].map((c, i) => [c, 0xe0 + i]),
 ]);
-const CLICKS = ["Left click", "Right click", "Middle click", "Back", "Forward"];
 /** A pause between two keys when the real ones are not kept. Shorter ones get lost in some programs. */
 const SHORT = 20;
 const LONGEST = 5000;
@@ -103,9 +102,8 @@ add("recorder", (_, tools) => {
   return { node: base.node, close: () => end(false), update: (i) => { base.update(i); draw(); } };
 });
 
-const nameOf = (m, i) => m.name || `Macro ${i + 1}`;
-/** The macros as choices, for the menus of keys and buttons. */
-export const list = (s) => (s.now().macros?.slots ?? []).map((m, i) => ({ id: i, label: `${nameOf(m, i)}${m.steps.length || m.foreign ? "" : " (empty)"}` }));
+/** The macros as choices, also for the menu of a key. */
+export const list = (s) => (s.now().macros?.slots ?? []).map((m, i) => ({ id: i, label: `Macro ${i + 1}${m.steps.length || m.foreign ? "" : " (empty)"}` }));
 
 async function load(s) {
   s.ui.loading = true;
@@ -121,30 +119,22 @@ async function load(s) {
 
 function items(s) {
   const { macros } = s.now();
-  const mouse = s.d.kind === "mouse";
   if (!macros) return [
-    { id: "why", type: "note", text: `Macros play several keys with one ${mouse ? "button" : "key"}. They are stored in the ${mouse ? "mouse, whose pointer can stop for a few seconds while they are read" : "keyboard"}.` },
+    { id: "why", type: "note", text: "Macros play several keys with one key. They are stored in the keyboard." },
     { id: "load", type: "actions", actions: [{ label: s.ui.loading ? "Reading…" : "Show macros", primary: true, disabled: s.ui.loading || !s.writable, run: () => load(s) }] },
   ];
   const index = (s.ui.macro = Math.min(s.ui.macro ?? 0, macros.slots.length - 1));
   const now = macros.slots[index];
   const disabled = !s.can("macros");
-  const set = (part) => {
-    const value = { name: now.name, steps: now.steps, mode: now.mode, times: Math.max(1, now.times), foreign: false, ...part };
-    s.set({ type: "macro", index, value: macros.repeats ? value : { ...value, mode: 0, times: 0 } });
-  };
-  const full = now.steps.length > 0;
+  const set = (steps) => s.set({ type: "macro", index, value: { steps, foreign: false } });
   return [
     choose({ id: "which", label: "Macro", value: index, options: list(s), set: (i) => { s.ui.macro = i; s.redraw(); } }),
-    { id: `steps${index}`, type: "recorder", label: "Keys", steps: now.steps, foreign: now.foreign, pauses: !!s.ui.pauses, disabled, name: (k) => (k > 0xf0 ? CLICKS[k - 0xf1] ?? "Click" : s.names.get(k)?.name ?? `Key ${k}`),
-      done: (steps) => set({ steps }), clear: () => set({ steps: [], name: "" }) },
+    { id: `steps${index}`, type: "recorder", label: "Keys", steps: now.steps, foreign: now.foreign, pauses: !!s.ui.pauses, disabled, name: (k) => s.names.get(k)?.name ?? `Key ${k}`,
+      done: set, clear: () => set([]) },
     { id: "pauses", type: "toggle", label: "Record my pauses too", value: !!s.ui.pauses, disabled, set: (on) => { s.ui.pauses = on; s.redraw(); } },
-    macros.text && { id: `text${index}`, type: "entry", label: "Or type a text", placeholder: "Text", most: 200, value: now.steps.length === 1 && now.steps[0].type === "text" ? now.steps[0].text : "", disabled,
-      note: "Plain English letters, digits and signs.", action: { label: "Use", run: (text) => set({ steps: [{ type: "text", text }] }) } },
-    macros.repeats && full && choose({ id: "mode", label: "Play it", value: now.mode, options: ["Set times", "Until a click", "While held"].map((label, id) => ({ id, label })), disabled, set: (mode) => set({ mode }) }),
-    macros.repeats && full && now.mode === 0 && { id: "times", type: "slider", label: "Times", value: now.times, min: 1, max: Math.max(20, now.times), disabled, set: (times) => set({ times }) },
-    macros.repeats && full && { id: `name${index}`, type: "entry", label: "Name", placeholder: `Macro ${index + 1}`, most: 20, value: now.name, disabled, action: { label: "Save", run: (name) => set({ name }) } },
-    { id: "next", type: "note", text: `Choose it for a ${mouse ? "button under Buttons" : "key under Keys"}. Do not store passwords: anyone with the ${mouse ? "mouse" : "keyboard"} can play them.` },
+    { id: `text${index}`, type: "entry", label: "Or type a text", placeholder: "Text", most: 200, value: now.steps.length === 1 && now.steps[0].type === "text" ? now.steps[0].text : "", disabled,
+      note: "Plain English letters, digits and signs.", action: { label: "Use", run: (text) => set([{ type: "text", text }]) } },
+    { id: "next", type: "note", text: "Choose it for a key under Keys. Do not store passwords: anyone with the keyboard can play them." },
   ];
 }
 
