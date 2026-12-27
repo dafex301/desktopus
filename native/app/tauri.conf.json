@@ -50,7 +50,8 @@
           "libxcursor1",
           "libxi6",
           "libxrandr2",
-          "libwayland-client0"
+          "libwayland-client0",
+          "libayatana-appindicator3-1"
         ],
         "files": {
           "/usr/lib/udev/rules.d/70-desktopus.rules": "../../packaging/70-desktopus.rules",
@@ -77,7 +78,8 @@
           "libXcursor",
           "libXi",
           "libXrandr",
-          "libwayland-client"
+          "libwayland-client",
+          "libayatana-appindicator-gtk3"
         ]
       }
     }
