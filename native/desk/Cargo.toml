@@ -1,0 +1,29 @@
+[package]
+name = "desk"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+
+[dependencies]
+desktopus-core = { path = "../../core" }
+kit = { path = "../kit" }
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+dirs = "7"
+unicode-normalization = "0.1"
+png = "0.17"
+auto-launch = "0.6"
+interprocess = "2"
+tray-icon = "0.27"
+
+# For the notification of a low battery.
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.6"
+windows-sys = { version = "0.61", features = ["Win32_UI_Input", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+notify-rust = { version = "4", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+notify-rust = "4"
+gtk = "0.19"

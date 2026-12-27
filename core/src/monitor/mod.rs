@@ -42,6 +42,8 @@ pub struct Info {
     pub built_in: bool,
     /// Connected, but not part of the desktop right now.
     pub in_use: bool,
+    /// Left, top, width and height on the desktop in real pixels, when the system says so.
+    pub area: Option<[i32; 4]>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -541,6 +543,8 @@ impl Link<'_> {
             let caps = self.learn();
             let listed = caps.codes.get(&feature.code()).is_some_and(|l| l.contains(&(value as u8)));
             let usual = feature == Mute && (value == 1 || value == 2);
+            // Some monitors start on a choice they do not list. The way back to it must stay open.
+            let trusted = trusted || self.stored().is_some_and(|s| s.values.get(&feature) == Some(&value));
             if value > 0xff || !(listed || usual || trusted) {
                 return Err("The monitor does not list this choice".into());
             }

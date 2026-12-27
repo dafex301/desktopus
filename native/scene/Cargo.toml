@@ -1,0 +1,21 @@
+[package]
+name = "scene"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+
+[dependencies]
+desktopus-core = { path = "../../core" }
+earcut = "0.4"
+kit = { path = "../kit" }
+# The first finish of a model file is its usual one, so the order counts.
+serde_json = { version = "1", features = ["preserve_order"] }
+soft = { path = "../soft" }
+svgtypes = "0.15"
+glam = "0.34"
+rayon = "1"
+tiny-skia = "0.11"
+ttf-parser = "0.25"
+
+[dev-dependencies]
+png = "0.17"

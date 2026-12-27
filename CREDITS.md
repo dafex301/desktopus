@@ -117,6 +117,12 @@ The same MIT licence covers them all.
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
-## 3D view and icon
+## Window, 3D view and icon
 
-- [three.js](https://github.com/mrdoob/three.js) (MIT), in `ui/vendor` with its licence. The device models and the octopus are Desktopus's own.
+- [iced](https://github.com/iced-rs/iced) by Héctor Ramón and its contributors (MIT) is the toolkit the window is made with. Its
+  package `iced_tiny_skia` is in `native/vendor` with changes for smoother drawing, and with its
+  [licence](native/vendor/iced_tiny_skia/LICENSE).
+- [tiny-skia](https://github.com/linebender/tiny-skia) (BSD-3-Clause) draws the shapes, and [cpal](https://github.com/RustAudio/cpal)
+  (Apache-2.0) listens to microphones.
+- [Onest](https://github.com/googlefonts/onest) (SIL Open Font License 1.1) is the typeface.
+- [three.js](https://github.com/mrdoob/three.js) (MIT), in `ui/vendor` with its licence, drew the earlier window in `ui`. The device models and the octopus are Desktopus's own.

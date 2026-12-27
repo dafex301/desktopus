@@ -1,0 +1,32 @@
+[package]
+name = "desktopus-native"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+
+[[bin]]
+name = "Desktopus"
+path = "src/main.rs"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[dependencies]
+desktopus-core = { path = "../../core" }
+desk = { path = "../desk" }
+kit = { path = "../kit" }
+pages-hid = { path = "../hid" }
+pages-media = { path = "../media" }
+pages-monitor = { path = "../monitor" }
+scene = { path = "../scene" }
+soft = { path = "../soft" }
+bytes = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+bytemuck = { version = "1", features = ["extern_crate_alloc"] }
+png = "0.17"
+rayon = "1"
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+serde_json = "1"
+
+[dev-dependencies]
+iced_runtime = "0.14"

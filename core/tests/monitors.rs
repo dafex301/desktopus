@@ -85,7 +85,7 @@ fn aoc(key: &str) -> Shared {
     let values = [(Brightness, 100), (Contrast, 50), (Red, 50), (Green, 44), (Blue, 41), (Sharpness, 50), (Volume, 50)];
     let mut values: BTreeMap<_, _> = values.into_iter().map(|(f, v)| (f, (v, 100))).collect();
     values.extend([(Preset, (5, 11)), (Mute, (2, 2)), (Input, (15, 3))]);
-    let info = Info { key: key.into(), name: "24G4".into(), maker: "AOC".into(), connection: "DisplayPort".into(), hdr: false, hdr_ready: true, built_in: false, in_use: true };
+    let info = Info { key: key.into(), name: "24G4".into(), maker: "AOC".into(), connection: "DisplayPort".into(), hdr: false, hdr_ready: true, built_in: false, in_use: true, area: None };
     Arc::new(Mutex::new(Sim { info, list: Some(AOC), values, held: vec![], stuck: false, drops: 0, silent: false, asked_for_list: 0, writes: vec![] }))
 }
 
@@ -161,6 +161,16 @@ fn saves_the_originals_once_and_restores_them() {
         assert_eq!(value(&done.state, feature), before);
     }
     assert!(done.state.saved_at.is_some());
+}
+
+#[test]
+fn a_first_choice_the_monitor_does_not_list_can_be_put_back() {
+    let sim = aoc("a");
+    sim.lock().unwrap().values.insert(Preset, (2, 11));
+    let m = monitors("unlisted", &[sim]);
+    m.set("a", Preset, 5).unwrap();
+    assert!(m.set("a", Preset, 7).is_err(), "neither listed nor the first one");
+    assert_eq!(m.set("a", Preset, 2).unwrap().value, 2);
 }
 
 #[test]

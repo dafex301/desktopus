@@ -4,6 +4,9 @@ The look follows the owner's design: devices are objects, a grid of coloured car
 with the 3D model on the left and a settings panel on the right. Friendly, tactile, tidy. No settings on cards.
 Nothing smaller than 14 px, sentence case, plain words, no permanent help texts, no gaming look.
 
+The files below are the older window made of web pages. The one people download follows the same rules in Rust, see
+[native.md](native.md).
+
 | File | Job |
 |---|---|
 | `ui/app.js` | The window: grid, device screen, panel, toast, light and dark |

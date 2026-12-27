@@ -16,7 +16,7 @@ const visit = (id) => {
   used.add(id);
   for (const d of nodes.get(id).deps) if (d.dep_kinds.some((k) => k.kind === null)) visit(d.pkg);
 };
-visit(packages.find((p) => p.name === "desktopus-app").id);
+visit(packages.find((p) => p.name === "desktopus-native").id);
 
 const read = (file) => fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n").trim();
 const texts = new Map(); // licence text -> who uses it
@@ -32,12 +32,12 @@ for (const p of [...used].map((id) => crates.get(id)).filter((p) => p.source).so
 }
 for (const [who, file] of [
   ["PeriHub", "vendor/perihub-core/LICENSE"], ["Projects PeriHub builds on", "vendor/perihub-core/THIRD-PARTY-NOTICES.md"],
-  ["three.js", "ui/vendor/three-LICENSE.txt"], ["Onest, the typeface", "ui/assets/fonts/ONEST-LICENSE.txt"], ["Desktopus", "LICENSE"], ["Research Desktopus stands on", "CREDITS.md"],
+  ["iced, whose drawing code is changed in native/vendor", "native/vendor/iced_tiny_skia/LICENSE"], ["Onest, the typeface", "ui/assets/fonts/ONEST-LICENSE.txt"], ["Desktopus", "LICENSE"], ["Research Desktopus stands on", "CREDITS.md"],
 ]) add(read(file), who);
 
 const line = "=".repeat(78);
-console.log(`Desktopus contains the open source software below. The source of each Rust package, changed by nobody
-here, is at its address. Thank you to everyone who wrote it.
+console.log(`Desktopus contains the open source software below. The source of each Rust package is at its
+address. Only the changed ones are in this project, in its folders vendor and native/vendor. Thank you to everyone who wrote it.
 
 ${list.join("\n")}
 ${[...texts].map(([text, who]) => `\n${line}\n${who.join(", ")}\n${line}\n\n${text}`).join("\n")}`);

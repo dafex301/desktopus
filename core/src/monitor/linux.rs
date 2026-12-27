@@ -52,6 +52,7 @@ fn find(root: &Path) -> Vec<Panel> {
             hdr_ready: false,
                     built_in: false,
                     in_use: true,
+                    area: None,
                 },
                 channel: channel(output),
             })

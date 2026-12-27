@@ -54,12 +54,13 @@ Rules that protect people's devices:
 ```powershell
 cargo test
 node --test "tests/*.test.mjs"
-cargo run -p desktopus-app
+cargo run -p desktopus-native
 ```
 
 Set `DESKTOPUS_HOME` to an empty folder to try things without your own backups and settings.
 
-To work on the interface without a device, serve `ui/` with any static web server. It then uses the sample data in `ui/demo.js`.
+The window is described in [docs/native.md](docs/native.md). The older one, made of web pages in `ui`, stays until the new one is tried on
+Linux and macOS. To look at it without a device, serve `ui/` with any static web server. It then uses the sample data in `ui/demo.js`.
 [interface.md](docs/interface.md) explains how pages and the 3D view fit together.
 
 The same engine has a command line that prints JSON, for scripts and other tools:
@@ -105,7 +106,7 @@ Unsure, or it is too much to read? Ask for a smaller one. Nobody is owed a merge
 
 ## Make a release
 
-For maintainers: set the version in `Cargo.toml` and `app/tauri.conf.json`, run `cargo check`, commit, and push a tag such as `v0.2.0`.
+For maintainers: set the version in `Cargo.toml` and `native/app/tauri.conf.json`, run `cargo check`, commit, and push a tag such as `v0.2.0`.
 GitHub builds the app for Windows and macOS and leaves a draft. Try the files, write what is new, and publish it.
 To only build, start the `release` workflow by hand.
 

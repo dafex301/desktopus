@@ -1,0 +1,10 @@
+[package]
+name = "soft"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+
+[dependencies]
+glam = "0.34"
+meshopt = "0.7"
+rayon = "1"

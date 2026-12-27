@@ -1,0 +1,22 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+//! The program: one tray icon, and windows that exist only while they are needed.
+mod app;
+mod artist;
+mod home;
+mod panel;
+mod stage;
+
+use kit::iced;
+
+fn main() -> iced::Result {
+    let hidden = desk::startup::hidden();
+    // A second start only shows the window of the first.
+    let Some(_only) = desk::single::first(|| app::post(app::Msg::Show(None))) else { return Ok(()) };
+    // Together with the 3D pictures at most half of the processor, at ordinary priority: sound and games come first.
+    let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let _ = rayon::ThreadPoolBuilder::new().num_threads((cores / 8).max(1)).build_global();
+    let mut d = iced::daemon(move || app::App::start(hidden), app::App::update, app::App::view).title("Desktopus").subscription(app::App::watch).theme(app::App::look)
+        .style(|_, _| iced::theme::Style { background_color: iced::Color::TRANSPARENT, text_color: iced::Color::BLACK }).default_font(kit::MEDIUM);
+    for f in kit::FONTS { d = d.font(f); }
+    d.run()
+}

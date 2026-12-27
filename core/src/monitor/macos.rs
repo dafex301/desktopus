@@ -37,6 +37,7 @@ impl Screen for Panel {
             hdr_ready: false,
             built_in: false,
             in_use: true,
+            area: None,
         }
     }
 

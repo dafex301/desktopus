@@ -963,9 +963,10 @@ fn shows_any_controller_live() {
         return; // Linux asks the system instead.
     }
     let seen = std::cell::RefCell::new(vec![]);
-    let bus = Fake(sim.clone(), vec![iface(0x0079, 0x0006, 1, 4)]);
+    let (e, sim) = engine(std::mem::take(&mut *sim.lock().unwrap()), vec![iface(0x0079, 0x0006, 1, 4)], "live-bus");
+    let bus = e.bus();
     let end = std::cell::Cell::new(false);
-    desktopus_core::live::watch(&bus, "0079:0006", || !end.get(), |input| {
+    desktopus_core::live::watch(&*bus, "0079:0006", || !end.get(), |input| {
         end.set(input.is_none());
         seen.borrow_mut().push(input.map(|i| i.held));
     });

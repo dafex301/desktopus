@@ -15,7 +15,7 @@ open, and add the device here. After that nobody needs the maker's app for it ag
 
 Desktop plus octopus: one body, many arms, and each arm holds a device.
 
-- **Light.** Written in Rust. In the tray it uses about 5 MB of memory and no processor time.
+- **Light.** Written in Rust. No browser inside. In the tray it uses about 15 MB of memory and no processor time, with its window open about 30 to 50 MB.
 - **Private.** Works offline. No account, no tracking, no server.
 - **Careful.** Saves a backup before the first change, reads changes back, and never touches firmware.
 - **Open.** MIT licence. A device is one data file that anyone can add.
@@ -92,7 +92,7 @@ You do not need to know Rust. The most useful things come from people who simply
 | Pictures and sizes of your device | Its real 3D shape, also without knowing 3D | [Adding a 3D model](docs/adding-a-3d-model.md) |
 | Some patience and a USB cable | A new protocol, by reverse engineering | [How we do it](CONTRIBUTING.md#reverse-engineering-a-device) |
 | A Mac or a Linux computer | A first real test there | [Build](#build) |
-| Rust, JavaScript, design or writing skills | Features, fixes, better texts | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Rust, design or writing skills | Features, fixes, better texts | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 Using an AI assistant? Open this folder in it and say "add my device". [AGENTS.md](AGENTS.md) tells it how to do that safely.
 
@@ -116,8 +116,8 @@ Needs [Rust](https://rustup.rs) and, on Windows, the MSVC build tools. On Linux,
 [ci.yml](.github/workflows/ci.yml) first.
 
 ```powershell
-cargo run -p desktopus-app
-cargo build --release -p desktopus-app --features custom-protocol
+cargo run -p desktopus-native
+cargo build --release -p desktopus-native
 ```
 
 If linking fails with `LNK1104`, the folder path is too long. Move the project or set `CARGO_TARGET_DIR` to a short path.

@@ -7,11 +7,11 @@ use crate::scan::{self, Found};
 use crate::store::{Backup, Store};
 use crate::Result;
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub struct Engine {
-    bus: Box<dyn Bus + Send + Sync>,
+    bus: Arc<dyn Bus + Send + Sync>,
     pub store: Store,
     /// The interface sends every small change at once. One backup covers all of them for so long.
     pub backup_every: Duration,
@@ -46,7 +46,12 @@ impl Target {
 
 impl Engine {
     pub fn new(bus: Box<dyn Bus + Send + Sync>, store: Store) -> Self {
-        Engine { bus, store, backup_every: Duration::from_secs(600), saved: Mutex::default(), trust: Duration::from_secs(10), trusted: Mutex::default(), known: Mutex::default() }
+        Engine { bus: bus.into(), store, backup_every: Duration::from_secs(600), saved: Mutex::default(), trust: Duration::from_secs(10), trusted: Mutex::default(), known: Mutex::default() }
+    }
+
+    /// For `live::watch`, which goes on for as long as somebody looks and must not hold up the engine.
+    pub fn bus(&self) -> Arc<dyn Bus + Send + Sync> {
+        self.bus.clone()
     }
 
     pub fn scan(&self) -> Result<Vec<Found>> {

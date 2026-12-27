@@ -50,7 +50,7 @@ impl Screens for SystemScreens {
         let targets = targets();
         let mut out: Vec<Box<dyn Screen>> = vec![];
         for monitor in desktop_monitors() {
-            let Some(desktop) = desktop_name(monitor) else { continue };
+            let Some((desktop, area)) = desktop_name(monitor) else { continue };
             let mut handles = physical(monitor).into_iter();
             // A mirrored picture has several monitors behind one name. Both this
             // list and the handles come in the driver's order.
@@ -60,7 +60,7 @@ impl Screens for SystemScreens {
                 let target = target.or_else(|| targets.iter().find(|t| t.in_use && t.desktop == desktop));
                 let target = target;
                 let port = target.map(|t| t.port);
-                let info = describe(&path, target);
+                let info = Info { area: Some(area), ..describe(&path, target) };
                 if info.built_in {
                     unsafe { DestroyPhysicalMonitor(handle) };
                     out.push(Box::new(Laptop { info, port }));
@@ -106,6 +106,7 @@ fn describe(path: &str, target: Option<&Target>) -> Info {
         hdr_ready: target.is_some_and(|t| t.in_use && t.hdr_ready),
         built_in,
         in_use: target.is_none_or(|t| t.in_use),
+        area: None,
     }
 }
 
@@ -232,11 +233,15 @@ fn desktop_monitors() -> Vec<HMONITOR> {
     list
 }
 
-fn desktop_name(monitor: HMONITOR) -> Option<String> {
+/// Its name and its place, see `Info::area`.
+fn desktop_name(monitor: HMONITOR) -> Option<(String, [i32; 4])> {
     unsafe {
         let mut info: MONITORINFOEXW = zeroed();
         info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
-        (GetMonitorInfoW(monitor, &mut info as *mut _ as *mut MONITORINFO) != 0).then(|| text(&info.szDevice))
+        (GetMonitorInfoW(monitor, &mut info as *mut _ as *mut MONITORINFO) != 0).then(|| {
+            let r = info.monitorInfo.rcMonitor;
+            (text(&info.szDevice), [r.left, r.top, r.right - r.left, r.bottom - r.top])
+        })
     }
 }
 
