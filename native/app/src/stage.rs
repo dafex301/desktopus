@@ -43,6 +43,9 @@ impl App {
         let Some(at) = list.iter().position(|d| d.id == id) else { return Task::none() };
         let (Some(from), Some(look)) = (self.box_of(id, true), self.looks.get(id).cloned()) else { return Task::none() };
         let d = list[at].clone();
+        // It is only remembered so far. It opens by itself once it was found.
+        if self.desk.waits(&d) { self.wanted = Some(d.id.clone()); return self.say(format!("Connecting to {}…", d.name)); }
+        self.wanted = None;
         let (page, asked) = self.open(&d, false);
         let turn = self.tiles.get(&(crate::artist::Place::Home, d.id.clone())).map_or([0.0; 2], |t| t.now);
         for t in self.tiles.values_mut() { t.to = [0.0; 2]; }

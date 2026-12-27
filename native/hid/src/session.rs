@@ -195,11 +195,26 @@ impl Hub {
     pub fn list(self: &Arc<Self>) -> Result<Vec<Device>> {
         let engine = self.services.engine();
         let found = engine.scan()?;
-        Ok(found.into_iter().map(|raw| {
+        Ok(self.met(&engine, found))
+    }
+    /// What answers at once.
+    pub fn list_quick(self: &Arc<Self>) -> Result<Vec<Device>> {
+        let engine = self.services.engine();
+        let found = engine.quick_scan()?;
+        Ok(self.met(&engine, found))
+    }
+    /// The mice that take seconds. Pages of other devices go on meanwhile.
+    pub fn list_slow(self: &Arc<Self>) -> Result<Vec<Device>> {
+        let look = self.services.engine().slow_scan();
+        let found = look()?;
+        Ok(self.met(&self.services.engine(), found))
+    }
+    fn met(self: &Arc<Self>, engine: &Engine, found: Vec<Found>) -> Vec<Device> {
+        found.into_iter().map(|raw| {
             let one = One { hub: self.clone(), at: self.all.lock().unwrap().entry(raw.key.clone()).or_insert_with(|| Arc::new(Mutex::new(Session::new(raw.clone(), &self.services)))).clone() };
-            one.meet(&engine, raw);
+            one.meet(engine, raw);
             one.lock().device()
-        }).collect())
+        }).collect()
     }
     /// The program ends: a change from the last moment still goes out.
     pub fn settle(self: &Arc<Self>) {
@@ -309,7 +324,7 @@ impl One {
     }
     /// After a sleep another device can sit behind the same receiver. It must not get these changes.
     fn check(&self, engine: &Engine, key: &str) -> Result<()> {
-        let found = engine.scan()?.into_iter().find(|f| f.key == key).ok_or("The device is no longer connected")?;
+        let found = engine.find(key)?.ok_or("The device is no longer connected")?;
         if found.status == Status::Asleep { return Err("Asleep: wake it up".into()); }
         self.meet(engine, found);
         Ok(())

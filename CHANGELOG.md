@@ -3,6 +3,14 @@
 What is new for people who use Desktopus. The entry of a version is also the text the app shows under "What's new", so it holds
 only headings (three #) and bullets. New lines go under "Unreleased", and `node tools/version.mjs 0.2.0` gives them their number.
 
+## 0.1.2 - 2026-12-27
+
+### Better
+
+- Your devices are there as soon as the window opens. Before, it stayed empty for five seconds or more.
+- A mouse that takes a while to answer no longer holds up the keyboard, the controller and the rest.
+- A device that you use both with its cable and with its receiver is no longer shown twice.
+
 ## 0.1.1 - 2026-12-27
 
 ### New

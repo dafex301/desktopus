@@ -84,7 +84,7 @@ mod tests {
     #[test]
     fn many_changes_at_once_are_told_once() {
         static N: AtomicUsize = AtomicUsize::new(0);
-        TELL.get_or_init(|| Box::new(|| drop(N.fetch_add(1, SeqCst))));
+        TELL.get_or_init(|| Box::new(|| { N.fetch_add(1, SeqCst); }));
         for _ in 0..30 { changed(); std::thread::sleep(Duration::from_millis(10)); }
         assert_eq!(N.load(SeqCst), 0);
         std::thread::sleep(Duration::from_millis(2300));

@@ -78,7 +78,8 @@ impl App {
         let Some(d) = self.shown().into_iter().find(|d| d.id == id) else { return left };
         self.panel.device = Some(id.into());
         self.desk.opened(id);
-        if !self.ready { return left; }
+        // The next answer selects it again.
+        if self.desk.waits(&d) { return left; }
         let (page, asked) = self.open(&d, true);
         self.panel.page = Some(page);
         Task::batch([left, asked, self.panel_changed(page)])

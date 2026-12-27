@@ -58,12 +58,36 @@ impl Page for Shown {
 }
 fn services() -> Arc<Services> { Services::new(Engine::new(Box::new(NoBus), Store::new(std::env::temp_dir().join("desktopus-desk-none"))), Memory::empty()) }
 
+/// One whole round. Gives what went wrong.
+fn look(desk: &mut Desk) -> Vec<String> {
+    let answers = Mutex::new(vec![]);
+    list(&desk.sources, |n, l| answers.lock().unwrap().push((n, l)));
+    desk.begin();
+    answers.into_inner().unwrap().into_iter().filter_map(|(n, l)| desk.take(n, l).0).collect()
+}
+#[test]
+fn remembered_devices_are_there_at_once_and_wait_for_their_source() {
+    let (a, b) = (Arc::new(Fake(Mutex::new(Ok(vec![device("mouse", "Mouse")])))), Arc::new(Fake(Mutex::new(Ok(vec![device("monitor", "Screen")])))));
+    let services = services();
+    let state = |desk: &Desk| desk.shown().iter().map(|d| (d.name.clone(), d.connected, desk.waits(d))).collect::<Vec<_>>();
+    let is = |name: &str, connected, waits| (name.to_string(), connected, waits);
+    let mut desk = Desk::new(services.clone(), vec![a.clone(), b.clone()]);
+    assert!(desk.shown().is_empty(), "nothing is known on the first day");
+    look(&mut desk);
+
+    let mut desk = Desk::new(services, vec![a, b]);
+    assert_eq!(state(&desk), [is("Mouse", true, true), is("Screen", true, true)]);
+    desk.begin();
+    assert_eq!(desk.take(1, Ok(vec![])), (None, false));
+    assert_eq!(state(&desk), [is("Mouse", true, true), is("Screen", false, false)]);
+    assert_eq!(desk.take(0, Ok(vec![device("mouse", "Mouse")])), (None, true));
+    assert_eq!(state(&desk), [is("Mouse", true, false), is("Screen", false, false)]);
+}
 #[test]
 fn devices_stay_when_they_are_away_until_the_user_removes_them() {
     let [a, b] = [Ok(vec![device("mouse", "Mouse"), Device { quiet: true, ..device("other", "Thing") }]), Ok(vec![device("monitor", "Screen")])].map(|l| Arc::new(Fake(Mutex::new(l))));
     let services = services();
     let mut desk = Desk::new(services.clone(), vec![a.clone(), b.clone()]);
-    let look = |desk: &mut Desk| { let lists = list(&desk.sources); desk.take(lists) };
     assert!(look(&mut desk).is_empty());
     assert_eq!((names(&desk.shown()), names(&desk.others())), (vec!["Mouse".into(), "Screen".into()], vec!["Thing".to_string()]));
 
@@ -97,13 +121,13 @@ fn a_device_the_user_added_stays_known() {
     let source = Arc::new(Fake(Mutex::new(Ok(vec![Device { quiet: true, ..device("other", "Thing") }]))));
     let services = services();
     let mut desk = Desk::new(services.clone(), vec![source.clone()]);
-    desk.take(list(&desk.sources));
+    look(&mut desk);
     desk.show("Thing", true);
-    desk.take(list(&desk.sources));
+    look(&mut desk);
     *source.0.lock().unwrap() = Ok(vec![]);
     // Also after a new start.
     let mut desk = Desk::new(services, vec![source]);
-    desk.take(list(&desk.sources));
+    look(&mut desk);
     assert_eq!(names(&desk.shown()), ["Thing"]);
 }
 

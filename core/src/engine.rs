@@ -58,6 +58,23 @@ impl Engine {
         scan::scan(&*self.bus, &self.store.definitions().0)
     }
 
+    /// Everything but the mice of `slow_scan`.
+    pub fn quick_scan(&self) -> Result<Vec<Found>> {
+        scan::part(&*self.bus, &self.store.definitions().0, false)
+    }
+
+    /// Looks for the mice that take seconds. The engine is free meanwhile.
+    pub fn slow_scan(&self) -> impl FnOnce() -> Result<Vec<Found>> + Send + use<> {
+        let (bus, defs) = (self.bus.clone(), self.store.definitions().0);
+        move || scan::part(&*bus, &defs, true)
+    }
+
+    /// One device, without waiting for others that are slow.
+    pub fn find(&self, key: &str) -> Result<Option<Found>> {
+        let slow = scan::groups(&*self.bus)?.get(key).is_some_and(|list| beken::is_family(list));
+        Ok(scan::part(&*self.bus, &self.store.definitions().0, slow)?.into_iter().find(|f| f.key == key))
+    }
+
     /// Battery levels that devices announce by themselves. Sends nothing.
     pub fn batteries(&self) -> Vec<(String, Battery)> {
         let defs = self.store.definitions().0;

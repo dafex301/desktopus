@@ -153,8 +153,10 @@ fn real_devices() {
     let wanted = std::env::var("SHOW").unwrap_or_default();
     let mail = MAILBOX.1.lock().unwrap().take().unwrap();
     let services = Services::system();
-    let mut sources = vec![pages_hid::source(&services), pages_monitor::source(&services)];
+    let [quick, slow] = pages_hid::sources(&services);
+    let mut sources = vec![quick, pages_monitor::source(&services)];
     sources.extend(pages_media::sources(&services));
+    sources.push(slow);
     if std::env::var_os("ONLY_LOOK").is_some() { sources = sources.into_iter().map(|s| Arc::new(Untouched(s)) as Arc<dyn Source>).collect(); }
     let mut t = Test { app: App::new(services, sources, None), mail, at: Instant::now() };
     let _ = t.app.show(None);

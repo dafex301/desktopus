@@ -72,8 +72,25 @@ fn guess_kind(list: &[Interface]) -> Option<Kind> {
 }
 
 pub fn scan(bus: &dyn Bus, defs: &[Definition]) -> Result<Vec<Found>> {
-    let mut found: Vec<Found> = groups(bus)?.iter().map(|(key, list)| identify(bus, defs, key, list)).collect();
-    drop_idle_receivers(defs, &mut found);
+    let mut found = part(bus, defs, true)?;
+    found.extend(part(bus, defs, false)?);
+    sort(&mut found);
+    Ok(found)
+}
+
+fn sort(found: &mut [Found]) {
+    found.sort_by_key(|f| (f.status == Status::Unknown, f.kind.is_none(), f.name.to_lowercase()));
+}
+
+/// `slow`: only the mice that say by themselves what they are, every few seconds. Nothing is sent to them, so this needs no
+/// turn on the wire. Otherwise everything else, which answers at once.
+pub fn part(bus: &dyn Bus, defs: &[Definition], slow: bool) -> Result<Vec<Found>> {
+    let mut found: Vec<Found> = groups(bus)?.iter().filter(|(_, list)| beken::is_family(list) == slow).map(|(key, list)| identify(bus, defs, key, list)).collect();
+    if slow {
+        drop_idle_receivers(defs, &mut found);
+        sort(&mut found);
+        return Ok(found);
+    }
     for (name, percent) in bus.bluetooth_batteries() {
         let battery = Some(Battery { percent, charging: false });
         if let Some(f) = found.iter_mut().find(|f| f.name == name && f.battery.is_none()) {
@@ -96,7 +113,7 @@ pub fn scan(bus: &dyn Bus, defs: &[Definition]) -> Result<Vec<Found>> {
             look: None,
         });
     }
-    found.sort_by_key(|f| (f.status == Status::Unknown, f.kind.is_none(), f.name.to_lowercase()));
+    sort(&mut found);
     Ok(found)
 }
 

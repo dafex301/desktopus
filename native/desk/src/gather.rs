@@ -5,7 +5,9 @@ use kit::{Cx, Device, Page, Result, Services, Source};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::collections::{BTreeMap, HashMap};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
+use std::time::Instant;
 use unicode_normalization::UnicodeNormalization;
 
 fn plain(s: &str) -> String { s.nfkd().collect::<String>().to_lowercase().replace('ø', "o").chars().filter(char::is_ascii_alphanumeric).collect() }
@@ -26,12 +28,16 @@ fn product(name: &str) -> String {
 }
 const ORDER: [&str; 12] = ["keyboard", "mouse", "controller", "headset", "mic", "webcam", "interface", "speaker", "monitor", "pad", "tablet", "other"];
 
+fn alike(a: &Device, b: &Device) -> bool { a.name == b.name && a.maker == b.maker && a.kind == b.kind }
+
 /// Adds what was here before and is not now, and leaves out what is listed twice.
-/// `lists` holds one list for each source, or None for one that failed just now.
+/// `lists` holds one list for each source, or None for one that failed just now or has not answered yet.
 pub fn gather(lists: Vec<Option<Vec<Device>>>, known: &BTreeMap<String, Device>, before: &[Device]) -> Vec<Device> {
+    // Another source may list it now, for example in a newer version of the program.
+    let listed: std::collections::HashSet<String> = lists.iter().flatten().flatten().map(|d| d.id.clone()).collect();
     let now: Vec<Device> = lists.into_iter().enumerate().flat_map(|(source, l)| match l {
         Some(l) => l.into_iter().map(|d| Device { source, ..d }).collect(),
-        None => before.iter().filter(|d| d.source == source).cloned().collect::<Vec<_>>(),
+        None => before.iter().filter(|d| d.source == source && !listed.contains(&d.id)).cloned().collect::<Vec<_>>(),
     }).collect();
     let twice = |d: &Device| d.kind == "other" && d.quiet && now.iter().any(|m| matches!(m.kind.as_str(), "webcam" | "mic") && same(&d.name, &m.name));
     let mut all: Vec<Device> = now.iter().filter(|d| !twice(d)).cloned().collect();
@@ -44,7 +50,7 @@ pub fn gather(lists: Vec<Option<Vec<Device>>>, known: &BTreeMap<String, Device>,
     if extra.len() < mics.len() { for m in extra { all[m].quiet = true; } }
     for k in known.values() {
         // The same product can have another id, for example on its cable and on its receiver.
-        if !all.iter().any(|d| d.id == k.id || (d.name == k.name && d.maker == k.maker && d.kind == k.kind)) {
+        if !all.iter().any(|d| d.id == k.id || alike(d, k)) {
             all.push(Device { battery: None, connected: false, ..k.clone() });
         }
     }
@@ -55,32 +61,60 @@ pub fn gather(lists: Vec<Option<Vec<Device>>>, known: &BTreeMap<String, Device>,
 fn load<T: DeserializeOwned + Default>(memory: &Memory, key: &str) -> T { serde_json::from_value(memory.get(key)).unwrap_or_default() }
 fn keep(memory: &Memory, key: &str, value: impl Serialize) { memory.set(key, serde_json::to_value(value).unwrap_or_default()); }
 
-pub type Lists = Vec<Result<Vec<Device>>>;
-/// Asks all sources at the same time. Takes a while: call it on a thread and give the answer to `Desk::take`.
-pub fn list(sources: &[Arc<dyn Source>]) -> Lists {
-    std::thread::scope(|s| {
-        let all: Vec<_> = sources.iter().map(|x| s.spawn(|| x.list())).collect();
-        all.into_iter().map(|t| t.join().unwrap_or_else(|_| Err("Looking for devices failed.".into()))).collect()
-    })
+pub type List = Result<Vec<Device>>;
+/// Asks all sources at the same time and tells each answer as soon as it is there, with the number of its source.
+/// Some take seconds: call it on a thread, and give the answers to `Desk::take`.
+pub fn list(sources: &[Arc<dyn Source>], tell: impl Fn(usize, List) + Sync) {
+    std::thread::scope(|s| for (n, x) in sources.iter().enumerate() {
+        let tell = &tell;
+        s.spawn(move || {
+            let start = Instant::now();
+            // Without an answer the window would wait forever.
+            let found = catch_unwind(AssertUnwindSafe(|| x.list())).unwrap_or_else(|_| Err("Looking for devices failed.".into()));
+            if start.elapsed().as_secs() >= 2 { crate::log::note(format!("Source {n} took {:.1} s to list its devices", start.elapsed().as_secs_f32())); }
+            tell(n, found);
+        });
+    });
 }
 
 /// What stands out on a device: the colour of its body and its other colours, `#rrggbb`.
 pub type Colors = (String, Vec<String>);
 
 /// Lives on the window's thread. Nothing in it is slow.
-pub struct Desk { pub services: Arc<Services>, pub sources: Vec<Arc<dyn Source>>, found: Vec<Device>, looks: HashMap<String, Colors>, colors: HashMap<String, String> }
+pub struct Desk { pub services: Arc<Services>, pub sources: Vec<Arc<dyn Source>>, found: Vec<Device>, /** The answers of this round. */ round: Vec<Option<List>>, /** Which sources have ever answered. */ heard: Vec<bool>, looks: HashMap<String, Colors>, colors: HashMap<String, String> }
 impl Desk {
-    pub fn new(services: Arc<Services>, sources: Vec<Arc<dyn Source>>) -> Self { Self { services, sources, found: vec![], looks: HashMap::new(), colors: HashMap::new() } }
-    /// The new list of devices. Sources that failed keep their last answer, and what they said comes back.
-    /// Call `dress` with the looks of `all()` right after it.
-    pub fn take(&mut self, lists: Lists) -> Vec<String> {
+    /// Starts with what was on the grid last time, as if it were there: nearly always it is.
+    pub fn new(services: Arc<Services>, sources: Vec<Arc<dyn Source>>) -> Self {
+        let known: BTreeMap<String, Device> = load(&services.memory, "known");
+        let mut before: Vec<Device> = vec![];
+        // The same product can have another id, for example on its cable and on its receiver.
+        for d in known.into_values().filter(|d| d.source < sources.len()) { if !before.iter().any(|b| alike(b, &d)) { before.push(Device { connected: true, ..d }); } }
+        let n = sources.len();
+        let mut desk = Self { services, sources, found: vec![], round: vec![], heard: vec![false; n], looks: HashMap::new(), colors: HashMap::new() };
+        desk.found = gather(vec![None; n], &BTreeMap::new(), &before);
+        desk
+    }
+    /// It is only remembered, and cannot be opened before its source has answered.
+    pub fn waits(&self, d: &Device) -> bool { self.heard.get(d.source) == Some(&false) }
+    /// Before each `list`.
+    pub fn begin(&mut self) { self.round = self.sources.iter().map(|_| None).collect(); }
+    /// One answer. Sources that failed keep their last one, and what they said comes back. True when it was the last of this
+    /// round. Call `dress` with the looks of `all()` right after it.
+    pub fn take(&mut self, source: usize, list: List) -> (Option<String>, bool) {
         let memory = &self.services.memory;
-        let problems = lists.iter().filter_map(|l| l.as_ref().err().cloned()).collect();
+        let problem = list.as_ref().err().cloned();
+        (self.round[source], self.heard[source]) = (Some(list), true);
         let mut known: BTreeMap<String, Device> = load(memory, "known");
-        self.found = gather(lists.into_iter().map(Result::ok).collect(), &known, &self.found);
-        for d in self.shown().into_iter().filter(|d| d.connected) { known.insert(d.id.clone(), Device { quiet: false, also: None, ..d.clone() }); }
-        keep(memory, "known", known);
-        problems
+        self.found = gather(self.round.iter().map(|l| l.as_ref().and_then(|l| l.as_ref().ok().cloned())).collect(), &known, &self.found);
+        let last = self.round.iter().all(Option::is_some);
+        // Not earlier: until all have answered, one product can be there twice.
+        if last {
+            // Only the way it is connected now, so that it is not there twice at the next start.
+            known.retain(|id, k| !self.shown().iter().any(|d| d.connected && d.id != *id && alike(d, k)));
+            for d in self.shown().into_iter().filter(|d| d.connected) { known.insert(d.id.clone(), Device { quiet: false, also: None, ..d.clone() }); }
+            keep(memory, "known", known);
+        }
+        (problem, last)
     }
     /// Everything that was found, also what is not on the grid.
     pub fn all(&self) -> &[Device] { &self.found }

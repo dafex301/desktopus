@@ -2,7 +2,7 @@
 use crate::artist::{Artist, Card, Got, Job, Place};
 use crate::panel::Panel;
 use crate::stage::{Stage, StageMsg};
-use desk::gather::{Desk, Lists};
+use desk::gather::{Desk, List};
 use desk::place::Clicks;
 use crate::news::{NewsMsg, Updates};
 use desk::settings::{Do, Settings};
@@ -33,7 +33,7 @@ pub enum Msg {
     /// Shows the window, on this device if there is one.
     Show(Option<String>),
     Frame(Instant), /** A frame of a window nobody looks at closely. */ Slow, /** It moved there, or its button went up. */ Pointer(window::Id, Option<iced::Point>), /** The artist has something. */ Drawn, Window(window::Id, window::Event), Scale(window::Id, f32), System(theme::Mode), /** A key no field used. */ Key(window::Id, keyboard::Event),
-    Mail(u64, Parcel<Mail>), Lists(Parcel<Lists>),
+    Mail(u64, Parcel<Mail>), Listed(usize, Parcel<List>),
     News(NewsMsg), /** A file with all settings was taken in. */ Moved(std::result::Result<String, String>), Refresh, /** Something was plugged in or out. */ Plugged, /** It has moved or changed its size, and fills the screen or not. */ Placed(bool), Dark, /** What the settings say now, and a sentence about it. */ Set(Settings, Option<String>), /** A file was taken in, or a model removed. */ Taken(std::result::Result<Option<desk::share::Opened>, String>), Over(Option<Over>), Add(String),
     Home(crate::home::HomeMsg), Stage(StageMsg), Tray(crate::panel::TrayMsg),
     Item(Side, draw::Msg),
@@ -71,14 +71,16 @@ pub struct App {
     pub services: Arc<Services>, pub desk: Desk, pub looks: HashMap<String, Look>, pub settings: Settings,
     pub dark: bool, system: theme::Mode, pub artist: Artist, waiting: usize, last: Instant, asked: Instant, /** The window has the keys. */ focused: bool, /** The window's place, for next time. */ place: desk::place::Last, spot: Option<iced::Point>, /** The user wants fewer animations. */ pub still: bool, pub news: Updates, pointed: Instant, /** A `Slow` is on its way. */ slow: bool,
     pub main: Option<Win>, pub panel: Panel, full: Option<(window::Id, u64)>, pub home: crate::home::Home, pub stage: Option<Stage>, pub over: Option<Over>, pub toast: Option<Toast>,
-    pub clients: HashMap<u64, Client>, number: u64, pub tiles: HashMap<(Place, String), Tile>, pub scanning: bool, pub ready: bool, seen: Instant, wanted: Option<String>, opened: Option<desk::share::Opened>, pub clicks: Clicks, /** Where the pointer is. */ pub at: iced::Point, tray: Option<desk::tray::Tray>, pub states: [draw::State; 2],
+    pub clients: HashMap<u64, Client>, number: u64, pub tiles: HashMap<(Place, String), Tile>, pub scanning: bool, pub ready: bool, seen: Instant, pub wanted: Option<String>, opened: Option<desk::share::Opened>, pub clicks: Clicks, /** Where the pointer is. */ pub at: iced::Point, tray: Option<desk::tray::Tray>, pub states: [draw::State; 2],
 }
 
 impl App {
     pub fn start(hidden: bool) -> (Self, Task<Msg>) {
         let services = Services::system();
-        let mut sources = vec![pages_hid::source(&services), pages_monitor::source(&services)];
+        let [quick, slow] = pages_hid::sources(&services);
+        let mut sources = vec![quick, pages_monitor::source(&services)];
         sources.extend(pages_media::sources(&services));
+        sources.push(slow);
         let mut app = Self::new(services, sources, dirs());
         post(Msg::Tray0);
         load(app.services.clone(), None);
@@ -99,6 +101,7 @@ impl App {
         let mut app = Self { desk: Desk::new(services.clone(), sources), settings: Settings::default(), looks: HashMap::new(), dark: false, system: theme::Mode::Light, artist: Artist::new(cache, || post(Msg::Drawn)), waiting: 0, last: now, asked: now, focused: true, place: Default::default(), spot: None, still: false, news: Updates::default(), pointed: now, slow: false,
             main: None, panel: Panel::default(), full: None, home: Default::default(), stage: None, over: None, toast: None, clients: HashMap::new(), number: 0, tiles: HashMap::new(), scanning: false, ready: false, seen: now, wanted: None, opened: None, clicks: Clicks::default(), at: iced::Point::ORIGIN, tray: None, states: Default::default(), services };
         app.shade();
+        app.dress();
         app
     }
     /// Light or dark: the user's choice, else like the system.
@@ -114,7 +117,7 @@ impl App {
         self.wanted = device;
         if let Some(w) = &self.main {
             then.extend([window::minimize(w.id, false), window::gain_focus(w.id)]);
-            if self.ready { then.push(self.go()); }
+            then.push(self.go());
         } else {
             let (size, position, maximized) = self.placed();
             self.still = desk::still();
@@ -147,24 +150,27 @@ impl App {
     fn keep_place(&self) { if self.place.width > 0.0 { self.services.memory.set("window", serde_json::to_value(self.place).unwrap_or_default()); } }
     /// Opens the device that was asked for from outside.
     fn go(&mut self) -> Task<Msg> {
+        // One that still waits is asked for again with every answer.
+        if !self.ready && let Some(id) = &self.wanted && self.shown().iter().find(|d| d.id == *id || d.name == *id).is_none_or(|d| self.desk.waits(d)) { return Task::none(); }
         match self.wanted.take() { Some(id) if let Some(id) = self.shown().into_iter().find(|d| d.id == id || d.name == id).map(|d| d.id) && self.stage.as_ref().is_none_or(|s| s.device.id != id) => self.enter(&id), _ => Task::none() }
     }
     /// Lists everything again.
     pub fn scan(&mut self) -> Task<Msg> {
         if self.scanning { return Task::none(); }
         (self.scanning, self.seen) = (true, Instant::now());
+        self.desk.begin();
         let sources = self.desk.sources.clone();
-        std::thread::spawn(move || post(Msg::Lists(Parcel::new(desk::gather::list(&sources)))));
+        std::thread::spawn(move || desk::gather::list(&sources, |n, l| post(Msg::Listed(n, Parcel::new(l)))));
         Task::none()
     }
-    fn found(&mut self, lists: Lists) -> Task<Msg> {
-        (self.scanning, self.ready) = (false, true);
-        let problems = self.desk.take(lists);
+    fn found(&mut self, source: usize, list: List) -> Task<Msg> {
+        let (problem, last) = self.desk.take(source, list);
+        if last { (self.scanning, self.ready) = (false, true); }
         desk::moving::arrived(&self.services.memory, self.desk.all());
         self.dress();
         let mut then = vec![];
-        if let Some(p) = problems.first() { then.push(self.say(p.clone())); }
-        if let Some(o) = self.opened.take() { let words = o.toast(&self.desk.shown()); then.push(self.say(words)); }
+        if let Some(p) = problem { then.push(self.say(p)); }
+        if last && let Some(o) = self.opened.take() { let words = o.toast(&self.desk.shown()); then.push(self.say(words)); }
         // What was away may be back, or gone.
         if let Some(s) = &mut self.stage && let Some(d) = self.desk.shown().into_iter().find(|d| d.id == s.device.id) {
             let d = d.clone();
@@ -331,7 +337,7 @@ impl App {
             Msg::Drawn => self.arrived(),
             Msg::Show(d) => self.show(d),
             Msg::Mail(id, p) => match p.take() { Some(mail) => self.with(id, |page, cx| page.receive(mail, cx)), None => Task::none() },
-            Msg::Lists(p) => p.take().map_or_else(Task::none, |l| self.found(l)),
+            Msg::Listed(n, p) => p.take().map_or_else(Task::none, |l| self.found(n, l)),
             Msg::News(m) => self.news_msg(m),
             Msg::Refresh => self.scan(),
             // Without a window nobody needs to know: the next one looks anyway.
@@ -548,7 +554,8 @@ impl App {
             Do::News => self.over = Some(Over::News),
             Do::Issue => if let Err(e) = desk::visit(desk::settings::ISSUES) { return self.say(e); },
             Do::Licences => if let Err(e) = desk::visit(desk::settings::LICENCES) { return self.say(e); },
-            Do::Folder => { let r = desk::reveal(services.engine().store.home()); if let Err(e) = r { return self.say(e); } }
+            // The engine may be busy with a device for a while.
+            Do::Folder => { std::thread::spawn(move || { let home = services.engine().store.home().to_path_buf(); if let Err(e) = desk::reveal(&home) { load(services, Some(e)); } }); }
             Do::Report => { std::thread::spawn(move || saved(desk::report::write(&services, crate::news::VERSION), services)); }
             Do::Save => { std::thread::spawn(move || saved(desk::moving::save(&services), services)); }
             Do::Reset => { self.news.over = true; return self.update(Msg::Quit); }
