@@ -5,6 +5,8 @@ use std::time::{Duration, Instant};
 pub type Area = [f64; 4];
 /// Around the panel. Its shadow is drawn in there where the window is transparent.
 pub const GAP: f64 = 16.0;
+/// Between a solid panel and the taskbar. What hangs from the menu bar of a Mac hangs close to it.
+const NEAR: f64 = if cfg!(target_os = "macos") { 6.0 } else { GAP };
 /// Of the panel itself, scaled by the system.
 pub const WIDTH: f64 = 416.0;
 /// A transparent window is always this high and the panel sits at its end, so it never jumps when its content changes.
@@ -21,7 +23,7 @@ pub struct Spot { pub x: f64, pub y: f64, pub width: f64, pub height: f64, /** T
 /// The window of the small panel. `clear`: it is transparent, and so larger than the panel by `GAP` on every side.
 /// `height` is that of the window, scaled by the system.
 pub fn panel(icon: Area, screen: &Screen, height: f64, clear: bool) -> Spot {
-    let (room, gap, s) = if clear { (2.0 * GAP, 0.0, screen.scale) } else { (0.0, GAP, screen.scale) };
+    let (room, gap, s) = if clear { (2.0 * GAP, 0.0, screen.scale) } else { (0.0, NEAR, screen.scale) };
     place(icon, screen.area, screen.work, [(WIDTH + room) * s, height * s], gap * s)
 }
 
@@ -95,6 +97,36 @@ pub fn screen(icon: Area) -> Option<Screen> {
 #[cfg(not(windows))]
 pub fn screen(_: Area) -> Option<Screen> { None }
 
+/// The screen the tray icon is on, in the pixels the icon is told in.
+#[cfg(not(target_os = "macos"))]
+pub fn around_icon(icon: Area) -> Option<Screen> { screen(icon) }
+/// A Mac counts in points, from the bottom of its first screen up. The icon comes in pixels of its own screen, from the top down.
+#[cfg(target_os = "macos")]
+pub fn around_icon(icon: Area) -> Option<Screen> {
+    let screens = objc2_app_kit::NSScreen::screens(objc2::MainThreadMarker::new()?).to_vec();
+    let high = screens.first()?.frame().size.height;
+    screens.iter().map(|s| (s.frame(), s.visibleFrame(), s.backingScaleFactor())).map(|(f, v, q)| menu_bar(high, [f.origin.x, f.origin.y, f.size.width, f.size.height], v.origin.y + v.size.height, q))
+        .find(|s| (s.area[0]..=s.area[2]).contains(&((icon[0] + icon[2]) / 2.0)) && (s.area[1]..=s.area[3]).contains(&((icon[1] + icon[3]) / 2.0)))
+}
+/// `high` is the height of the first screen, `free` where the menu bar of this one ends. The Dock is left out: the panel never hangs from it.
+#[cfg(any(target_os = "macos", test))]
+fn menu_bar(high: f64, [x, y, w, h]: [f64; 4], free: f64, scale: f64) -> Screen {
+    let area = [x, high - y - h, x + w, high - y].map(|v| v * scale);
+    Screen { area, work: [area[0], (high - free) * scale, area[2], area[3]], scale }
+}
+
+/// Makes a window with the usual frame of a Mac, which gives it round corners and a shadow, look like a panel: no buttons, and it stays where it is.
+///
+/// # Safety
+/// `view` is the `NSView` of a window that is open, and this is the main thread.
+#[cfg(target_os = "macos")]
+pub unsafe fn plain(view: std::ptr::NonNull<std::ffi::c_void>) {
+    use objc2_app_kit::{NSView, NSWindowButton};
+    let Some(window) = unsafe { view.cast::<NSView>().as_ref() }.window() else { return };
+    for b in [NSWindowButton::CloseButton, NSWindowButton::MiniaturizeButton, NSWindowButton::ZoomButton] { if let Some(b) = window.standardWindowButton(b) { b.setHidden(true); } }
+    window.setMovable(false);
+}
+
 /// A new window is born on the main screen, so its first place is counted in that screen's points.
 pub fn first_scale() -> f64 {
     screen([0.0; 4]).map_or(1.0, |s| s.scale)
@@ -140,6 +172,19 @@ mod tests {
         assert_eq!(room([1240.0, 820.0], &small), [1240.0, 680.0]);
     }
     #[test]
+    fn on_a_mac_the_panel_hangs_from_the_menu_bar_under_its_icon() {
+        // A MacBook of 1512 by 982 points with two pixels to a point and a menu bar of 38, and a plain screen on its left whose lower ends are level.
+        let own = menu_bar(982.0, [0.0, 0.0, 1512.0, 982.0], 944.0, 2.0);
+        assert_eq!(own, Screen { area: [0.0, 0.0, 3024.0, 1964.0], work: [0.0, 76.0, 3024.0, 1964.0], scale: 2.0 });
+        let s = place([2400.0, 0.0, 2460.0, 76.0], own.area, own.work, [WIDTH * 2.0, 600.0 * 2.0], 12.0);
+        assert_eq!((s.x, s.y, s.width, s.height, s.top), (2014.0, 88.0, 832.0, 1200.0, true));
+        let left = menu_bar(982.0, [-1920.0, 0.0, 1920.0, 1080.0], 1055.0, 1.0);
+        assert_eq!(left, Screen { area: [-1920.0, -98.0, 0.0, 982.0], work: [-1920.0, -73.0, 0.0, 982.0], scale: 1.0 });
+        // A menu bar that hides itself leaves no edge, so the icon tells.
+        let hidden = place([2400.0, 0.0, 2460.0, 76.0], own.area, own.area, [832.0, 1200.0], 12.0);
+        assert!(hidden.top && hidden.y == 88.0);
+    }
+    #[test]
     fn the_panel_sits_beside_the_taskbar_on_every_side() {
         // Near the corner, in the middle, and an icon in the little window above the taskbar.
         assert_eq!(at([1700.0, 1056.0], SCREEN, [0.0, 0.0, 1920.0, 1032.0], SIZE, 0.0), (1472.0, 352.0, 680.0, false));
@@ -159,7 +204,7 @@ mod tests {
         let second = Screen { area: [-2560.0, 200.0, 0.0, 1640.0], work: [-2560.0, 200.0, 0.0, 1568.0], scale: 1.5 };
         assert_eq!(at([-100.0, 1610.0], second.area, second.work, [672.0, 1020.0], 0.0), (-672.0, 548.0, 1020.0, false));
         assert_eq!(panel(around([-100.0, 1610.0]), &second, HEIGHT, true), Spot { x: -672.0, y: 548.0, width: 672.0, height: 1020.0, top: false });
-        assert_eq!(panel(around([-100.0, 1610.0]), &second, 400.0, false), Spot { x: -648.0, y: 944.0, width: 624.0, height: 600.0, top: false });
+        if !cfg!(target_os = "macos") { assert_eq!(panel(around([-100.0, 1610.0]), &second, 400.0, false), Spot { x: -648.0, y: 944.0, width: 624.0, height: 600.0, top: false }); }
         assert_eq!(at([1300.0, 750.0], [0.0, 0.0, 1366.0, 768.0], [0.0, 0.0, 1366.0, 600.0], SIZE, 16.0), (902.0, 16.0, 568.0, false));
     }
     #[test]

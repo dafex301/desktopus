@@ -93,7 +93,10 @@ impl App {
         app.greet();
         match first.as_deref() { Some("settings") => app.over = Some(Over::Settings), Some("news") => app.over = Some(Over::News), _ => {} }
         let show = if hidden { Task::none() } else { app.show(first) };
-        (app, Task::batch([show, iced::system::theme().map(Msg::System)]))
+        #[cfg(target_os = "linux")]
+        desk::changes::dark(|on| post(Msg::System(if on { theme::Mode::Dark } else { theme::Mode::Light })));
+        let system = if cfg!(target_os = "linux") { Task::none() } else { iced::system::theme().map(Msg::System) };
+        (app, Task::batch([show, system]))
     }
     /// Without anything of the system, so that it can be tested.
     pub fn new(services: Arc<Services>, sources: Vec<Arc<dyn Source>>, cache: Option<PathBuf>) -> Self {
@@ -285,7 +288,7 @@ impl App {
     /// The window is open, but the user is elsewhere, perhaps in a game. A controller they play with then moves on the
     /// screen 15 times a second, not 90.
     fn aside(&self) -> bool { !self.focused && self.pointed.elapsed() > Duration::from_secs(1) && self.panel.win.is_none() && self.stage.as_ref().is_none_or(|s| s.k == 1.0) }
-    fn busy(&self) -> bool { self.waiting > 0 || self.home_moves() || self.stage_moves() }
+    fn busy(&self) -> bool { self.waiting > 0 || self.home_moves() || self.stage_moves() || self.panel_moves() }
 
     fn frame(&mut self, now: Instant) -> Task<Msg> {
         let gap = now.duration_since(self.last).as_secs_f32() * 1000.0;
@@ -294,6 +297,7 @@ impl App {
         let ms = if gap > 200.0 { 16.0 } else { gap.min(50.0) };
         let arrived = self.arrived();
         for t in self.tiles.values_mut() { for n in 0..2 { t.now[n] = crate::artist::towards(t.now[n], t.to[n], ms, 80.0); } }
+        self.panel_step(ms);
         let staged = self.stage_step(ms);
         let scrolled = self.scroll_step(ms);
         Task::batch([arrived, staged, scrolled])
@@ -303,7 +307,7 @@ impl App {
 
     pub fn watch(&self) -> Subscription<Msg> {
         let mut all = vec![
-            Subscription::run(mailbox), iced::system::theme_changes().map(Msg::System), window::events().map(|(id, e)| Msg::Window(id, e)),
+            Subscription::run(mailbox), if cfg!(target_os = "linux") { Subscription::none() } else { iced::system::theme_changes().map(Msg::System) }, window::events().map(|(id, e)| Msg::Window(id, e)),
             iced::event::listen_with(|e, status, id| match e { iced::Event::Keyboard(k @ (keyboard::Event::KeyPressed { .. } | keyboard::Event::KeyReleased { .. })) if status == iced::event::Status::Ignored || matches!(k, keyboard::Event::KeyPressed { key: keyboard::Key::Named(keyboard::key::Named::Escape), .. }) => Some(Msg::Key(id, k)), _ => None }),
         ];
         // Where the pointer goes matters also beside the picture and outside the window, while the device is being turned.

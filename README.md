@@ -117,6 +117,9 @@ request that people can read.
 
 ## Planned
 
+**Make it yours, then share it.** Lighting, layouts, macros and sounds as one file, offered to everyone with the same device, and checked
+before anything reaches it: [the plan](docs/sharing-setups.md).
+
 1. Battery level of more keyboards. The Rainy 75 does not report it over 2.4 GHz
    with factory firmware.
 2. Controller macros, profile names and light colours.

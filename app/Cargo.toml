@@ -12,14 +12,17 @@ desktopus-core = { path = "../core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
-tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"
 # The same version as in the plugin, to find the entry of the old name.
 auto-launch = "0.6"
+# For native/desk/src/single.rs.
+dirs = "7"
+interprocess = "2"
 
 # For the notification of a low battery.
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.6"
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 notify-rust = { version = "4", default-features = false }

@@ -26,7 +26,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 bytemuck = { version = "1", features = ["extern_crate_alloc"] }
 png = "0.17"
 rayon = "1"
-rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal", "wayland"] }
 serde_json = "1"
 
 [dev-dependencies]

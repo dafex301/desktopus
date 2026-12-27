@@ -3,6 +3,17 @@
 What is new for people who use Desktopus. The entry of a version is also the text the app shows under "What's new", so it holds
 only headings (three #) and bullets. New lines go under "Unreleased", and `node tools/version.mjs 0.2.0` gives them their number.
 
+## 0.1.3 - 2026-12-27
+
+### Better
+
+- The panel over the tray icon keeps its size when you choose another device. Its settings appear softly, and the button under them stays in place.
+- On a Mac, the panel hangs right under its icon in the menu bar, also on a Retina screen, with round corners.
+
+### Fixed
+
+- Linux: a package with a known security hole is updated, and gone where there was no update.
+
 ## 0.1.2 - 2026-12-27
 
 ### Better

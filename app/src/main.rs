@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[path = "../../native/desk/src/single.rs"]
+mod single;
 mod battery;
 mod monitor;
 mod sound;
@@ -180,10 +182,12 @@ fn ours(url: &tauri::Url) -> bool {
     url.scheme() == "tauri" || (matches!(url.scheme(), "http" | "https") && url.host_str() == Some("tauri.localhost"))
 }
 
+static APP: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
 fn main() {
+    // A second start only shows the running window.
+    let Some(_only) = single::first(|| if let Some(app) = APP.get() { let too = app.clone(); let _ = app.run_on_main_thread(move || show(&too)); }) else { return };
     tauri::Builder::default()
-        // Must be the first plugin: a second start only shows the running window.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_autostart::Builder::new().args(["--hidden"]).build())
         .plugin(tauri::plugin::Builder::<_, ()>::new("stay").on_navigation(|_, url| ours(url)).build())
         .manage(Core(Mutex::new(Engine::new(Box::new(SystemBus), Store::system()))))
@@ -207,6 +211,7 @@ fn main() {
             studio::obs_create_source, studio::obs_virtual_camera, studio::allow_media
         ])
         .setup(|app| {
+            let _ = APP.set(app.handle().clone());
             let open = MenuItem::with_id(app, "open", "Open Desktopus", true, None::<&str>)?;
             startup::take_over(app.handle());
             let start = startup::autostart(app.handle().clone());

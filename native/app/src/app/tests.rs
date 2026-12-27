@@ -125,6 +125,15 @@ fn the_window_from_start_to_end() {
     let (id, _) = t.app.panel.win.as_ref().map(|w| (w.id, w.size)).unwrap();
     t.shot("tray", id, Size::new(416.0, 640.0));
     assert!(t.app.panel.page.is_some());
+    // Another device changes what is in the panel, never how high it is.
+    let high = t.app.panel.high;
+    for (d, name) in [("m", "tray-mouse"), ("s", "tray-away"), ("k", "tray-keyboard")] {
+        let _ = t.app.update(Msg::Tray(crate::panel::TrayMsg::Select(d.into())));
+        assert!(t.app.busy(), "the settings appear softly");
+        t.settle();
+        assert_eq!(t.app.panel.high, high);
+        t.shot(name, id, Size::new(416.0, high));
+    }
     // The next press closes it, whatever the focus does.
     let _ = t.app.update(Msg::Icon(desk::tray::Event::Press));
     let _ = t.app.update(Msg::Window(id, window::Event::Unfocused));
@@ -188,6 +197,26 @@ fn real_devices() {
             t.shot(&format!("real-{name}-{tab}"), w.id, w.size);
         }
         t.stage(StageMsg::Close);
+    }
+    // The panel over the tray icon, for all but the mouse, which sticks while its settings are read.
+    if wanted == "tray" {
+        let _ = t.app.update(Msg::Icon(desk::tray::Event::Press));
+        let _ = t.app.show_panel([1700.0, 1040.0, 1724.0, 1080.0]);
+        let id = { let w = t.app.panel.win.as_mut().unwrap(); w.q = 1.5; w.id };
+        let high = t.app.panel.high;
+        for d in t.app.shown().into_iter().filter(|d| d.kind != "mouse") {
+            let _ = t.app.update(Msg::Tray(crate::panel::TrayMsg::Select(d.id.clone())));
+            let end = Instant::now() + Duration::from_secs(3);
+            while Instant::now() < end {
+                while let Ok(m) = t.mail.try_recv() { if !matches!(m, Msg::Untoast(_)) { let _ = t.app.update(m); } }
+                t.at += Duration::from_millis(16);
+                if t.app.busy() { let _ = t.app.update(Msg::Frame(t.at)); }
+                std::thread::sleep(Duration::from_millis(8));
+            }
+            assert_eq!(t.app.panel.high, high);
+            println!("  tray: {} settings", t.app.panel.items.len());
+            t.shot(&format!("tray-real-{}", d.name.replace(' ', "-")), id, Size::new(416.0, high));
+        }
     }
     for s in &t.app.desk.sources { s.settle(); }
 }

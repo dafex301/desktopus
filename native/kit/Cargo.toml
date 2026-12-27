@@ -6,7 +6,7 @@ license.workspace = true
 
 [dependencies]
 desktopus-core = { path = "../../core" }
-iced = { version = "0.14", default-features = false, features = ["tiny-skia", "thread-pool", "image-without-codecs", "advanced", "canvas", "crisp", "x11", "wayland", "linux-theme-detection"] }
+iced = { version = "0.14", default-features = false, features = ["tiny-skia", "thread-pool", "image-without-codecs", "advanced", "canvas", "crisp", "x11", "wayland"] }
 rayon = "1"
 serde_json = "1"
 iced_runtime = "0.14"

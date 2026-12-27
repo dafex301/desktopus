@@ -73,6 +73,21 @@ mod system {
         });
     }
 }
+/// Tells whether the desktop is dark, now and whenever that changes. Not every Linux desktop has a word for it: then nothing comes.
+#[cfg(target_os = "linux")]
+pub fn dark(tell: impl Fn(bool) + Send + 'static) {
+    use std::io::BufRead;
+    use std::process::{Command, Stdio};
+    std::thread::spawn(move || {
+        let ask = |what: &str| { let mut c = Command::new("gsettings"); c.args([what, "org.gnome.desktop.interface", "color-scheme"]).stderr(Stdio::null()); c };
+        let Ok(now) = ask("get").output() else { return };
+        if !now.status.success() { return; }
+        tell(String::from_utf8_lossy(&now.stdout).contains("dark"));
+        let Ok(mut child) = ask("monitor").stdout(Stdio::piped()).spawn() else { return };
+        for line in child.stdout.take().into_iter().flat_map(|o| std::io::BufReader::new(o).lines()).map_while(|l| l.ok()) { tell(line.contains("dark")); }
+        let _ = child.wait();
+    });
+}
 /// The window looks again whenever it comes to the front.
 #[cfg(target_os = "macos")]
 mod system { pub fn start() {} }
