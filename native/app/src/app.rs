@@ -31,7 +31,7 @@ pub enum Side { Stage, Tray, Settings }
 pub enum Msg {
     /// Shows the window, on this device if there is one.
     Show(Option<String>),
-    Frame(Instant), /** It moved there, or its button went up. */ Pointer(window::Id, Option<iced::Point>), /** The artist has something. */ Drawn, Window(window::Id, window::Event), Scale(window::Id, f32), System(theme::Mode), /** A key no field used. */ Key(window::Id, keyboard::Event),
+    Frame(Instant), /** A frame of a window nobody looks at closely. */ Slow, /** It moved there, or its button went up. */ Pointer(window::Id, Option<iced::Point>), /** The artist has something. */ Drawn, Window(window::Id, window::Event), Scale(window::Id, f32), System(theme::Mode), /** A key no field used. */ Key(window::Id, keyboard::Event),
     Mail(u64, Parcel<Mail>), Lists(Parcel<Lists>),
     Refresh, Dark, /** What the settings say now, and a sentence about it. */ Set(Settings, Option<String>), /** A file was taken in, or a model removed. */ Taken(std::result::Result<Option<desk::share::Opened>, String>), Over(Option<Over>), Add(String),
     Home(crate::home::HomeMsg), Stage(StageMsg), Tray(crate::panel::TrayMsg),
@@ -65,7 +65,7 @@ pub struct Toast { pub text: String, /** Id of a device that was taken away. */ 
 
 pub struct App {
     pub services: Arc<Services>, pub desk: Desk, pub looks: HashMap<String, Look>, pub settings: Settings,
-    pub dark: bool, system: theme::Mode, pub artist: Artist, waiting: usize, last: Instant, asked: Instant,
+    pub dark: bool, system: theme::Mode, pub artist: Artist, waiting: usize, last: Instant, asked: Instant, /** The window has the keys. */ focused: bool, pointed: Instant, /** A `Slow` is on its way. */ slow: bool,
     pub main: Option<Win>, pub panel: Panel, full: Option<(window::Id, u64)>, pub home: crate::home::Home, pub stage: Option<Stage>, pub over: Option<Over>, pub toast: Option<Toast>,
     pub clients: HashMap<u64, Client>, number: u64, pub tiles: HashMap<(Place, String), Tile>, pub scanning: bool, pub ready: bool, seen: Instant, wanted: Option<String>, opened: Option<desk::share::Opened>, pub clicks: Clicks, /** Where the pointer is. */ pub at: iced::Point, tray: Option<desk::tray::Tray>, pub states: [draw::State; 2],
 }
@@ -88,7 +88,7 @@ impl App {
     /// Without anything of the system, so that it can be tested.
     pub fn new(services: Arc<Services>, sources: Vec<Arc<dyn Source>>, cache: Option<PathBuf>) -> Self {
         let now = Instant::now();
-        let mut app = Self { desk: Desk::new(services.clone(), sources), settings: Settings::default(), looks: HashMap::new(), dark: false, system: theme::Mode::Light, artist: Artist::new(cache, || post(Msg::Drawn)), waiting: 0, last: now, asked: now,
+        let mut app = Self { desk: Desk::new(services.clone(), sources), settings: Settings::default(), looks: HashMap::new(), dark: false, system: theme::Mode::Light, artist: Artist::new(cache, || post(Msg::Drawn)), waiting: 0, last: now, asked: now, focused: true, pointed: now, slow: false,
             main: None, panel: Panel::default(), full: None, home: Default::default(), stage: None, over: None, toast: None, clients: HashMap::new(), number: 0, tiles: HashMap::new(), scanning: false, ready: false, seen: now, wanted: None, opened: None, clicks: Clicks::default(), at: iced::Point::ORIGIN, tray: None, states: Default::default(), services };
         app.shade();
         app
@@ -245,6 +245,9 @@ impl App {
         }
         Task::batch(then)
     }
+    /// The window is open, but the user is elsewhere, perhaps in a game. A controller they play with then moves on the
+    /// screen 15 times a second, not 90.
+    fn aside(&self) -> bool { !self.focused && self.pointed.elapsed() > Duration::from_secs(1) && self.panel.win.is_none() && self.stage.as_ref().is_none_or(|s| s.k == 1.0) }
     fn busy(&self) -> bool { self.waiting > 0 || self.home_moves() || self.stage_moves() }
 
     fn frame(&mut self, now: Instant) -> Task<Msg> {
@@ -275,7 +278,7 @@ impl App {
                 _ => None,
             }));
         }
-        if self.busy() { all.push(window::frames().map(Msg::Frame)); }
+        if self.busy() && !self.aside() { all.push(window::frames().map(Msg::Frame)); }
         Subscription::batch(all)
     }
 
@@ -283,7 +286,8 @@ impl App {
         let then = self.handle(m);
         // Whatever it was may need another picture. Those that are there already cost nothing.
         // While something moves, 90 pictures a second look the same as 180 and leave half of the work to others.
-        if self.waiting == 0 && (!self.busy() || self.asked.elapsed() >= Duration::from_millis(10)) { self.asked = Instant::now(); self.ask_pictures(); }
+        if self.waiting == 0 && (!self.busy() || self.asked.elapsed() >= Duration::from_millis(if self.aside() { 60 } else { 10 })) { self.asked = Instant::now(); self.ask_pictures(); }
+        if self.busy() && self.aside() && !self.slow { self.slow = true; std::thread::spawn(|| { std::thread::sleep(Duration::from_millis(66)); post(Msg::Slow); }); }
         // Beside a device that is not being turned, only what lies under the pointer matters.
         PACE.store(if self.stage.as_ref().is_none_or(|s| s.grabbed()) { 7 } else { 60 }, Relaxed);
         then
@@ -291,7 +295,8 @@ impl App {
     fn handle(&mut self, m: Msg) -> Task<Msg> {
         match m {
             Msg::Frame(at) => self.frame(at),
-            Msg::Pointer(id, p) => if self.main.as_ref().is_some_and(|w| w.id == id) { if let Some(p) = p { self.hover(p); } self.stage_msg(p.map_or(StageMsg::Up, StageMsg::Move)) } else { Task::none() },
+            Msg::Slow => { self.slow = false; self.frame(Instant::now()) }
+            Msg::Pointer(id, p) => if self.main.as_ref().is_some_and(|w| w.id == id) { self.pointed = Instant::now(); if let Some(p) = p { self.hover(p); } self.stage_msg(p.map_or(StageMsg::Up, StageMsg::Move)) } else { Task::none() },
             Msg::Drawn => self.arrived(),
             Msg::Show(d) => self.show(d),
             Msg::Mail(id, p) => match p.take() { Some(mail) => self.with(id, |page, cx| page.receive(mail, cx)), None => Task::none() },
@@ -370,6 +375,7 @@ impl App {
     fn window(&mut self, id: window::Id, e: window::Event) -> Task<Msg> {
         let main = self.main.as_ref().is_some_and(|w| w.id == id);
         let tray = self.panel.win.as_ref().is_some_and(|w| w.id == id);
+        if main { match e { window::Event::Focused | window::Event::Opened { .. } => self.focused = true, window::Event::Unfocused => self.focused = false, _ => {} } }
         match e {
             // Windows makes a minimised window this small. Its camera and microphone go off, its layout stays.
             window::Event::Resized(size) if size.width < 1.0 || size.height < 1.0 => match &self.stage { Some(s) if main => { let page = s.page; self.with(page, |p, cx| p.hidden(cx)) } _ => Task::none() },

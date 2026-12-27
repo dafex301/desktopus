@@ -23,3 +23,14 @@ pub fn no_raw_input() {
         RegisterRawInputDevices(off.as_ptr(), 2, size_of::<RAWINPUTDEVICE>() as u32);
     }
 }
+
+/// Gives memory that was used and is free again back to Windows, which otherwise leaves it with the program.
+pub fn tidy() {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::Memory::{HeapOptimizeResources, HeapSetInformation};
+        // Version 1 of what this call takes, and no flags.
+        let what = [1u32, 0];
+        HeapSetInformation(std::ptr::null_mut(), HeapOptimizeResources, (&raw const what).cast(), size_of_val(&what));
+    }
+}

@@ -91,7 +91,7 @@ impl App {
         }
     }
     pub fn stage_moves(&self) -> bool {
-        self.stage.as_ref().is_some_and(|s| s.stale || s.moving || if s.opening { s.k < 1.0 || s.ui < 350.0 } else { true })
+        self.stage.as_ref().is_some_and(|s| !s.flat && (s.stale || s.moving) || if s.opening { s.k < 1.0 || s.ui < 350.0 } else { true })
     }
     pub fn stage_step(&mut self, ms: f32) -> Task<Msg> {
         let Some(s) = &mut self.stage else { return Task::none() };

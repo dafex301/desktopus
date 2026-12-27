@@ -166,14 +166,17 @@ fn real_devices() {
         let _ = t.app.enter(&d.id);
         let name = d.name.replace(' ', "-");
         // What it reads may take a while.
-        let end = Instant::now() + Duration::from_secs(7);
+        let end = Instant::now() + Duration::from_secs(9);
+        let (mut mails, mut frames) = (0, 0);
         while Instant::now() < end {
-            while let Ok(m) = t.mail.try_recv() { if !matches!(m, Msg::Untoast(_)) { let _ = t.app.update(m); } }
+            let late = end - Instant::now() < Duration::from_secs(4);
+            while let Ok(m) = t.mail.try_recv() { if late && matches!(m, Msg::Mail(..)) { mails += 1; } if !matches!(m, Msg::Untoast(_)) { let _ = t.app.update(m); } }
             t.at += Duration::from_millis(16);
-            if t.app.busy() { let _ = t.app.update(Msg::Frame(t.at)); }
+            if t.app.busy() { frames += i32::from(late); let _ = t.app.update(Msg::Frame(t.at)); }
             std::thread::sleep(Duration::from_millis(8));
         }
         let s = t.app.stage.as_ref().unwrap();
+        println!("  in its last 4 seconds: {mails} messages, {frames} frames");
         println!("  at rest: {} (waiting {}, stale {}, moving {}, k {}, home {})", !t.app.busy(), t.app.waiting, s.stale, s.moving, s.k, t.app.home_moves());
         let tabs: Vec<String> = t.app.clients[&s.page].page.tabs().iter().map(|x| x.id.to_string()).collect();
         for tab in tabs {

@@ -95,7 +95,7 @@ impl Artist {
                 match todo.recv_timeout(Duration::from_secs(if crew.models.is_empty() { 3600 } else { 20 })) {
                     Ok(job) => if !crew.work(job) { return; },
                     // Nothing moves any more: the memory goes back.
-                    Err(RecvTimeoutError::Timeout) => { let keep = crew.stage.as_ref().map(|s| s.key.clone()); crew.models.retain(|k, _| Some(k) == keep.as_ref()); crew.pool.lock().unwrap().clear(); crew.room = Room::default(); crew.small = vec![]; }
+                    Err(RecvTimeoutError::Timeout) => { let keep = crew.stage.as_ref().map(|s| s.key.clone()); crew.models.retain(|k, _| Some(k) == keep.as_ref()); crew.pool.lock().unwrap().clear(); crew.room = Room::default(); crew.small = vec![]; desk::tidy(); }
                     Err(RecvTimeoutError::Disconnected) => return,
                 }
             }
