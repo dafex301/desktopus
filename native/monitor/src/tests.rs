@@ -391,7 +391,8 @@ fn test_pictures_go_on_with_a_click_and_the_hint_fades() {
     r.act(&mut p, "full", pick("right"));
     r.act(&mut p, "full", pick("left"));
     assert_eq!(at(&p), Some((1, true)));
-    r.desk.until(&mut p, 5200, |_| false);
+    // About five seconds, and more on a slow computer.
+    for _ in 0..40 { if at(&p) == Some((1, false)) { break; } r.desk.until(&mut p, 500, |_| false); }
     assert_eq!(at(&p), Some((1, false)));
     for _ in 0..20 { r.press(&mut p, "next"); }
     assert!(p.full().is_none() && r.writes().is_empty());

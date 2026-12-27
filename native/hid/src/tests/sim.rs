@@ -30,6 +30,7 @@ pub struct Sim {
     /// Time each write takes.
     pub slow: u64,
     /// A Razer mouse for PeriHub: DPI, polling code, two brightnesses, and its last answer.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub razer: (u16, u8, [u8; 2], Vec<u8>),
 }
 #[derive(Clone)]

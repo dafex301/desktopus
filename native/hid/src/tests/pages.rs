@@ -288,6 +288,8 @@ fn a_controller_gets_a_profile_and_loses_it_again() {
     let c = w.desk.services.engine().read("2dc8:310b").unwrap().controller.unwrap();
     assert!(c.profiles[1].sticks.is_none() && c.profiles[1].buttons.is_none() && c.profiles[1].gyro.is_none());
 }
+// Linux takes live input from the system and not from the device, so it cannot be simulated there.
+#[cfg(not(target_os = "linux"))]
 #[test]
 fn live_input_shows_on_the_model_and_ends_with_the_page() {
     let mut w = World::new(sim::plain_pad());
