@@ -51,15 +51,26 @@ mod tests {
     use super::*;
     #[test]
     fn only_the_newest_value_is_sent_one_after_the_other() {
-        let (q, log) = (Latest::new(5, 5), Arc::new(Mutex::new(vec![])));
-        let put = |id: &'static str, v: i32| { let log = log.clone(); q.put(id, move |newest| { std::thread::sleep(Duration::from_millis(40)); log.lock().unwrap().push((id, v, newest())); }); };
+        let (q, log) = (Latest::new(300, 5), Arc::new(Mutex::new(vec![])));
+        // The first job stays under way until it is told to go on, however slow the computer is.
+        let ((started, on_its_way), (go, wait)) = (std::sync::mpsc::channel(), std::sync::mpsc::channel::<()>());
+        let wait = Arc::new(Mutex::new(Some((started, wait))));
+        let put = |id: &'static str, v: i32| {
+            let (log, wait) = (log.clone(), wait.clone());
+            q.put(id, move |newest| {
+                let first = wait.lock().unwrap().take();
+                if let Some((started, wait)) = first { started.send(()).unwrap(); wait.recv().unwrap(); }
+                log.lock().unwrap().push((id, v, newest()));
+            });
+        };
         for v in 0..5 { put("a", v); }
         put("b", 1);
-        std::thread::sleep(Duration::from_millis(25));
+        on_its_way.recv().unwrap();
         put("a", 9);
         put("c:x", 1);
         q.clear("c:");
         assert!(q.busy() && q.has("b") && !q.has("c:x"));
+        go.send(()).unwrap();
         q.idle();
         assert_eq!((&log.lock().unwrap()[..], q.busy()), (&[("a", 4, false), ("b", 1, true), ("a", 9, true)][..], false));
     }
