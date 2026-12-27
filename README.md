@@ -16,7 +16,7 @@ open, and add the device here. After that nobody needs the maker's app for it ag
 Desktop plus octopus: one body, many arms, and each arm holds a device.
 
 - **Light.** Written in Rust. No browser inside. In the tray it uses about 15 MB of memory and no processor time, with its window open about 30 to 50 MB.
-- **Private.** Works offline. No account, no tracking, no server.
+- **Private.** Works offline. No account, no tracking, no server of ours. It only asks GitHub whether there is a new version, and you can turn that off.
 - **Careful.** Saves a backup before the first change, reads changes back, and never touches firmware.
 - **Open.** MIT licence. A device is one data file that anyone can add.
 
@@ -46,13 +46,13 @@ About 450 mice and keyboards from Logitech, Razer, Corsair, SteelSeries, ASUS an
 
 ## Download
 
-**Windows:** get `Desktopus.exe` from the [latest release](https://github.com/dafex301/desktopus/releases/latest), put it in a folder where it can stay, and open it.
-From version 0.1.1, which is not out yet, there is also `Desktopus-Setup.exe`. It installs Desktopus for your account, without administrator rights,
-and adds it to the Start menu and to the list of installed apps.
+**Windows** 10 or 11: get `Desktopus-Setup.exe` (from version 0.1.1) from the [latest release](https://github.com/dafex301/desktopus/releases/latest).
+It installs Desktopus for your account, without administrator rights, and adds it to the Start menu and to the list of installed apps.
+Or take `Desktopus.exe`, which needs no installation: put it in a folder where it can stay, and open it.
 
 Closing the window leaves Desktopus in the tray. The window and its memory are freed. Choose **Quit** in the tray menu to end it.
 
-**Mac** (from version 0.1.1, which is not out yet): open `Desktopus.dmg` and drag Desktopus to Applications. The app is not registered
+**Mac** (from version 0.1.1): open `Desktopus.dmg` and drag Desktopus to Applications. The app is not registered
 with Apple, which costs money every year, so macOS stops it the first time. Open it once, then go to System Settings > Privacy & Security, scroll
 down and choose **Open Anyway**. For keyboards and mice, macOS may also ask for Input Monitoring on the same page. It works on Apple and Intel processors with macOS 13 or newer.
 
@@ -62,6 +62,21 @@ If you [build it yourself](#build), copy the [device rules](packaging) by hand.
 Windows may warn about an unknown publisher, because the file is not signed yet. It is built by
 [GitHub from this source](.github/workflows/release.yml), and `SHA256SUMS.txt` lets you check that you have the same file.
 The project is young: it asks before it changes something nobody has tried.
+
+### Updates
+
+From version 0.1.1 on, Desktopus looks for a new version when it starts and once a day. On Windows and Mac it fetches it in the background and
+changes to it when you press **Restart to update**, at the next start, or while it only waits in the tray. Your settings and backups stay. On Linux it
+tells you and opens the page with the new package. [What is new](CHANGELOG.md) is also shown in the app.
+
+**Version 0.1.0 cannot do this yet.** If you have it, install the next version by hand once.
+
+You can turn updates off in the settings. How they are kept safe: [SECURITY.md](SECURITY.md#updates).
+
+### Uninstall
+
+On Windows, uninstall it like any other app. It asks whether to delete your settings too. Leave that box empty to keep them, because the backups
+of your devices are among them. What you changed inside a device, in OBS or in Equalizer APO stays as it is: undo it in Desktopus first if you want that.
 
 ## Contribute
 

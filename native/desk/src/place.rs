@@ -51,6 +51,23 @@ fn place(icon: Area, screen: Area, work: Area, [width, height]: [f64; 2], gap: f
     Spot { x, y, width, height, top: side == 1 }
 }
 
+/// Where the main window was: left and top in real pixels, width and height scaled by the system.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Last { pub x: f64, pub y: f64, pub width: f64, pub height: f64, #[serde(default)] pub full: bool }
+impl Last {
+    /// Whether its title bar can still be reached. A monitor may be gone since then.
+    pub fn fits(&self, screen: &Screen) -> bool {
+        let (left, right) = (self.x.max(screen.work[0]), (self.x + self.width * screen.scale).min(screen.work[2]));
+        self.width >= 300.0 && self.height >= 300.0 && right - left > 120.0 * screen.scale && self.y >= screen.work[1] - 12.0 * screen.scale && self.y < screen.work[3] - 60.0 * screen.scale
+    }
+}
+/// The largest size up to the wanted one that a screen has room for, scaled by the system.
+pub fn room([width, height]: [f64; 2], screen: &Screen) -> [f64; 2] {
+    let of = |n: usize| (screen.work[n + 2] - screen.work[n]) / screen.scale;
+    // The title bar and the borders come on top.
+    [width.min(of(0) - 16.0), height.min(of(1) - 48.0)]
+}
+
 /// Left, top, width and height of the main window: in the middle, and never larger than its screen.
 pub fn middle([width, height]: [f64; 2], work: Area) -> [f64; 4] {
     let (w, h) = (width.min(work[2] - work[0]), height.min(work[3] - work[1]));
@@ -109,6 +126,19 @@ mod tests {
         (s.x, s.y, s.height, s.top)
     }
 
+    #[test]
+    fn a_window_comes_back_only_where_it_can_be_reached() {
+        let screen = Screen { area: [0.0, 0.0, 3840.0, 2160.0], work: [0.0, 0.0, 3840.0, 2088.0], scale: 1.5 };
+        let at = |x, y| Last { x, y, width: 1240.0, height: 820.0, full: false }.fits(&screen);
+        assert!(at(100.0, 100.0) && at(-1500.0, 0.0) && at(3500.0, 0.0));
+        assert!(!at(-1900.0, 0.0) && !at(3800.0, 0.0) && !at(100.0, -400.0) && !at(100.0, 2080.0));
+        assert!(!Last::default().fits(&screen));
+    }
+    #[test]
+    fn a_window_is_never_larger_than_a_small_screen() {
+        let small = Screen { area: [0.0, 0.0, 1366.0, 768.0], work: [0.0, 0.0, 1366.0, 728.0], scale: 1.0 };
+        assert_eq!(room([1240.0, 820.0], &small), [1240.0, 680.0]);
+    }
     #[test]
     fn the_panel_sits_beside_the_taskbar_on_every_side() {
         // Near the corner, in the middle, and an icon in the little window above the taskbar.

@@ -39,7 +39,7 @@ fn claim(dir: &Path, show: impl Fn() + Send + 'static) -> Option<Only> {
         Ok(listener) => drop(std::thread::spawn(move || for call in listener.incoming() {
             match call { Ok(call) => { show(); drop(call); } Err(_) => std::thread::sleep(Duration::from_millis(100)) }
         })),
-        Err(e) => eprintln!("A second start will not show the window: {e}"),
+        Err(e) => desktopus_core::store::note(format!("A second start will not show the window: {e}")),
     }
     Some(Only { _lock: Some(lock) })
 }

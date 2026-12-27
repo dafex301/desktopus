@@ -10,12 +10,28 @@ The newest version is the one that gets fixes.
 
 ## What the app can and cannot do
 
-- It has no server, no account and no updater, and it does not use the internet. Its only network connection is to OBS on the
-  same computer, when you ask for it. The OBS password is not saved.
+- It has no server and no account. It uses the internet only for updates, see below. Its only other network connection is to OBS on
+  the same computer, when you ask for it. The OBS password is not saved.
 - It runs without administrator rights.
 - Its windows show only the app's own pages, and can only call the app's own commands.
 - Device files, 3D models, equalizer presets and LUTs are data. They are checked when they come in, and none of them can run anything.
 - Settings are saved before the first change. Firmware, bootloader and reset commands are not in the code.
+
+## Updates
+
+From version 0.1.1 on, the app looks shortly after its start and then once a day whether there is a newer version. It reads
+`latest.json`, a small file in the newest release on GitHub with its version, what is new, and the size and checksum of each download.
+
+- **What GitHub sees:** what every web request shows, above all your IP address. The app adds nothing about you, your computer or your devices.
+- **You can turn it off** in the settings. Then it asks only when you press the button.
+- **Where it comes from:** only from the releases of this repository, over https. The address is fixed in the app, not read from the file.
+- **What is checked:** the downloaded file must have the size and the SHA-256 checksum in `latest.json`, which the build on GitHub writes.
+  Otherwise it is not used.
+- **What is replaced:** the program. Your settings and backups stay, and it needs no administrator rights.
+- **Linux packages** only tell you and open the page of the release. You install them yourself.
+
+The files are not signed with a certificate of ours yet. So an update is as safe as this repository and the GitHub account of the
+maintainer: whoever could publish a release here could also publish an update. A new release stays a draft until the maintainer publishes it.
 
 ## Is my download the real one?
 

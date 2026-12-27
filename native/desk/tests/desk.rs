@@ -117,16 +117,16 @@ fn settings_choose_models_and_say_what_to_do() {
     let memory = Memory::empty();
     let (one, two, mic) = (device("mouse", "One"), device("mouse", "Two"), device("mic", "Mic"));
     let shown = [&one, &two, &mic];
-    let s = Settings { start: true, alerts: false, models: vec![("my-mouse".into(), "mouse".into())] };
-    let now = |memory: &Memory| options(&s.items(memory, &shown), "model-my-mouse");
-    assert_eq!(now(&memory), (String::new(), vec!["".into(), "One".into(), "Two".into()]));
+    let mut s = Settings { start: true, alerts: false, models: vec![("my-mouse".into(), "mouse".into())], ..Default::default() };
+    let now = |s: &Settings, memory: &Memory| options(&s.items(memory, &shown), "model-my-mouse");
+    assert_eq!(now(&s, &memory), (String::new(), vec!["".into(), "One".into(), "Two".into()]));
     memory.set("models:name", json!({ "mouse:two": "my-mouse", "mouse:x": "other" }));
-    assert_eq!(now(&memory).0, "Two");
+    assert_eq!(now(&s, &memory).0, "Two");
     assert_eq!(s.event(&memory, "model-my-mouse", Event::Pick("One".into())), Do::Dress);
     assert_eq!((memory.get("models:for"), memory.get("models:name")), (json!({ "One": "my-mouse" }), json!({ "mouse:x": "other" })));
-    assert_eq!(now(&memory).0, "One");
+    assert_eq!(now(&s, &memory).0, "One");
     assert_eq!(s.event(&memory, "model-my-mouse", Event::Pick(String::new())), Do::Dress);
-    assert_eq!(now(&memory).0, "");
+    assert_eq!(now(&s, &memory).0, "");
     s.event(&memory, "model-my-mouse", Event::Pick("One".into()));
     assert_eq!(s.event(&memory, "drop-my-mouse", Event::Pick("drop".into())), Do::Remove("my-mouse".into()));
     assert_eq!(memory.get("models:for"), json!({}));
@@ -145,11 +145,13 @@ fn settings_look_right() {
     let memory = Memory::empty();
     memory.set("models:for", json!({ "Ignix F7": "my-mouse" }));
     let mouse = device("mouse", "Ignix F7");
-    let s = Settings { start: true, alerts: true, models: vec![("my-mouse".into(), "mouse".into()), ("my-keyboard".into(), "keyboard".into())] };
+    let s = Settings { start: true, alerts: true, models: vec![("my-mouse".into(), "mouse".into()), ("my-keyboard".into(), "keyboard".into())], about: desk::settings::About { version: "0.1.1".into(), line: "This is the newest version.".into(), act: "Check again".into(), itself: true, sure: true } };
     let page = Shown(s.items(&memory, &[&mouse]));
+    let help = Shown(page.0.iter().find_map(|i| match &i.kind { kit::item::Kind::Fold { items, .. } => Some(items.clone()), _ => None }).unwrap());
+    if Path::new("D:/Project/desktopus-work").exists() { preview::save(Path::new("D:/Project/desktopus-work/shots/desk/help.png"), preview::panel(&help, "all", &Default::default(), "#50565F", true, 640.0)); }
     for dark in [false, true] {
         let file = format!("D:/Project/desktopus-work/shots/desk/settings-{}.png", if dark { "dark" } else { "light" });
-        let picture = preview::panel(&page, "all", &Default::default(), "#50565F", dark, 760.0);
+        let picture = preview::panel(&page, "all", &Default::default(), "#50565F", dark, 920.0);
         if Path::new("D:/Project/desktopus-work").exists() { preview::save(Path::new(&file), picture); }
     }
 }

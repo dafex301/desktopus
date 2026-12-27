@@ -1,6 +1,10 @@
 //! What the program does around its window: the list of devices, tray icon, start at login, battery alerts, shared
 //! files, settings. Nothing here opens a window.
+pub mod log;
+pub mod moving;
+pub mod report;
 pub mod battery;
+pub mod changes;
 pub mod gather;
 pub mod place;
 pub mod settings;
@@ -34,3 +38,51 @@ pub fn tidy() {
         HeapSetInformation(std::ptr::null_mut(), HeapOptimizeResources, (&raw const what).cast(), size_of_val(&what));
     }
 }
+
+/// Whether the user asked the system for fewer animations.
+pub fn still() -> bool {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW};
+        let mut on = 1i32;
+        return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut on).cast(), 0) != 0 && on == 0;
+    }
+    #[cfg(target_os = "macos")]
+    return said("defaults", &["read", "com.apple.universalaccess", "reduceMotion"]) == "1";
+    #[cfg(target_os = "linux")]
+    return said("gsettings", &["get", "org.gnome.desktop.interface", "enable-animations"]) == "false";
+}
+#[cfg(not(windows))]
+fn said(program: &str, args: &[&str]) -> String {
+    std::process::Command::new(program).args(args).output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
+}
+
+/// Opens a page of the project in the user's browser. Only addresses that are written in the program or start like ours.
+pub fn visit(page: &str) -> Result<()> {
+    if !page.starts_with("https://github.com/dafex301/desktopus") || page.chars().any(|c| c.is_whitespace() || c.is_control() || c == '"') { return Err("This is not a page of Desktopus".into()); }
+    open(page.as_ref())
+}
+/// Shows a folder of the program, or the folder a file lies in with the file picked.
+pub fn reveal(path: &std::path::Path) -> Result<()> {
+    #[cfg(windows)]
+    if path.is_file() { 
+        use std::os::windows::process::CommandExt;
+        // Explorer reads this its own way: one word, with quotes around the path only.
+        return start(std::process::Command::new(explorer()).raw_arg(format!("/select,\"{}\"", path.display())));
+    }
+    #[cfg(target_os = "macos")]
+    if path.is_file() { return start(std::process::Command::new("open").arg("-R").arg(path)); }
+    open(if path.is_file() { path.parent().unwrap_or(path) } else { path }.as_os_str())
+}
+#[cfg(windows)]
+fn explorer() -> std::path::PathBuf { std::env::var_os("SystemRoot").map_or_else(|| "C:\\Windows".into(), std::path::PathBuf::from).join("explorer.exe") }
+fn open(what: &std::ffi::OsStr) -> Result<()> {
+    #[cfg(windows)]
+    let program = explorer();
+    #[cfg(target_os = "macos")]
+    let program = "open";
+    #[cfg(target_os = "linux")]
+    let program = "xdg-open";
+    start(std::process::Command::new(program).arg(what))
+}
+fn start(c: &mut std::process::Command) -> Result<()> { c.spawn().map(drop).map_err(|e| format!("This could not be opened: {e}")) }

@@ -1,5 +1,6 @@
 # Builds the downloads for Windows, macOS and Linux. A tag such as v0.1.0 also makes a release, which stays a draft until
 # someone has tried it. Started by hand, it only builds, and the files are at the bottom of the run's page.
+# Installed apps look for these names and for latest.json in the latest published release: never rename a file here.
 name: release
 on:
   push:
@@ -24,11 +25,9 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
-      - name: The tag must be the version of the app
+      - name: The tag must be the version of the app, and the changelog must have it
         if: github.ref_type == 'tag'
-        run: |
-          grep -q "^version = \"${TAG#v}\"$" Cargo.toml
-          grep -q "\"version\": \"${TAG#v}\"" native/app/tauri.conf.json
+        run: node tools/version.mjs --tag "$TAG"
       - run: mkdir out
       - name: Build for Windows
         if: runner.os == 'Windows'
@@ -51,6 +50,8 @@ jobs:
           lipo -create -output target/universal-apple-darwin/release/Desktopus target/{aarch64,x86_64}-apple-darwin/release/Desktopus
           (cd native/app && npx --yes @tauri-apps/cli@2.13.1 bundle --target universal-apple-darwin --bundles app,dmg)
           cp target/universal-apple-darwin/release/bundle/dmg/*.dmg out/Desktopus.dmg
+          # The same app again for updates, which replace it without a disk image. No extra files for Mac attributes.
+          COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf out/Desktopus-macOS.tar.gz -C target/universal-apple-darwin/release/bundle/macos Desktopus.app
           node tools/notices.mjs aarch64-apple-darwin > out/THIRD-PARTY-NOTICES-macOS.txt
       - name: Build for Linux
         if: runner.os == 'Linux'
@@ -58,7 +59,8 @@ jobs:
           sudo apt-get update && sudo apt-get install -y libudev-dev libgtk-3-dev libayatana-appindicator3-dev libxdo-dev libasound2-dev
           cargo build --release --locked -p desktopus-native
           (cd native/app && npx --yes @tauri-apps/cli@2.13.1 bundle --bundles deb,rpm)
-          cp target/release/bundle/deb/*.deb out/Desktopus.deb
+          sh packaging/linux/slim-deb.sh target/release/bundle/deb/*.deb out/Desktopus.deb
+          # This one still asks for the browser engine it does not use. An rpm cannot be changed afterwards, only built anew.
           cp target/release/bundle/rpm/*.rpm out/Desktopus.rpm
           node tools/notices.mjs x86_64-unknown-linux-gnu > out/THIRD-PARTY-NOTICES-Linux.txt
       - name: The Mac app must open
@@ -69,6 +71,12 @@ jobs:
           APP="$RUNNER_TEMP/Desktopus.app"
           codesign --verify --deep --strict --verbose=2 "$APP"
           lipo -archs "$APP/Contents/MacOS/Desktopus"
+          mkdir "$RUNNER_TEMP/update"
+          tar -xzf out/Desktopus-macOS.tar.gz -C "$RUNNER_TEMP/update"
+          test "$(ls -A "$RUNNER_TEMP/update")" = Desktopus.app
+          test -x "$RUNNER_TEMP/update/Desktopus.app/Contents/MacOS/Desktopus"
+          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/update/Desktopus.app"
+          diff -r "$APP" "$RUNNER_TEMP/update/Desktopus.app"
           mkdir -p "$RUNNER_TEMP/seen"
           DESKTOPUS_HOME="$RUNNER_TEMP/home" "$APP/Contents/MacOS/Desktopus" > "$RUNNER_TEMP/seen/output.txt" 2>&1 &
           sleep 25
@@ -88,8 +96,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: files-Linux }
       - run: |
-          sudo apt-get update && sudo apt-get install -y ./Desktopus.deb xvfb imagemagick dbus-x11
+          sudo apt-get update && sudo apt-get install -y ./Desktopus.deb
           dpkg -I Desktopus.deb; dpkg -L desktopus
+          if ldd /usr/bin/Desktopus | grep "not found"; then exit 1; fi
+          sudo apt-get install -y xvfb imagemagick dbus-x11
           udevadm verify /usr/lib/udev/rules.d/7?-desktopus*.rules
           mkdir seen
           export DESKTOPUS_HOME="$PWD/home" LIBGL_ALWAYS_SOFTWARE=1
@@ -100,7 +110,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: linux-screen, path: seen, retention-days: 3 }
-  # Runs nothing from the packages. It signs a statement that these files were built here from this source.
+  # Runs nothing from the packages, only our own version tool. It signs a statement that these files were built here from this source.
   draft:
     if: github.ref_type == 'tag'
     needs: [build, linux]
@@ -114,9 +124,20 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ github.ref_name }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: files-*, path: out, merge-multiple: true }
-      - run: cd out && sha256sum Desktopus* > SHA256SUMS.txt
+      - name: Every download is there, under the name the app looks for
+        run: |
+          # Installed apps read this one to find an update. It fails when a download is missing.
+          node tools/version.mjs --latest out
+          cd out
+          sha256sum Desktopus* latest.json > SHA256SUMS.txt
+          cat SHA256SUMS.txt
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with: { subject-checksums: out/SHA256SUMS.txt }
-      - run: gh release create "$TAG" out/* --draft --verify-tag --title "Desktopus ${TAG#v}" --notes "Not tried yet."
+      # What is new, from the changelog. The app shows this text before an update.
+      - run: |
+          node tools/version.mjs --notes > notes.md
+          gh release create "$TAG" out/* --draft --verify-tag --title "Desktopus ${TAG#v}" --notes-file notes.md

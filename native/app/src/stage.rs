@@ -96,6 +96,7 @@ impl App {
     pub fn stage_step(&mut self, ms: f32) -> Task<Msg> {
         let Some(s) = &mut self.stage else { return Task::none() };
         s.ms += ms;
+        let ms = if self.still { 10_000.0 } else { ms };
         // The card waits until its place is taken.
         let was = s.k;
         if s.picture.is_some() || s.flat || !s.opening || s.k > 0.0 { s.k = (s.k + if s.opening { ms } else { -ms } / 560.0).clamp(0.0, 1.0); }
@@ -202,7 +203,7 @@ impl App {
                 self.desk.show(&d.id, false);
                 self.dress();
                 let said = self.say(format!("{} removed", d.name));
-                if let Some(t) = &mut self.toast { t.undo = Some(d.id); }
+                if let Some(t) = &mut self.toast { t.offer = Some(crate::app::Offer::Undo(d.id)); }
                 return Task::batch([shut, said]);
             }
             StageMsg::Share => {

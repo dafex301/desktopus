@@ -1,5 +1,5 @@
 [workspace]
-members = ["core", "app", "native/kit", "native/soft", "native/scene", "native/hid", "native/monitor", "native/media", "native/desk", "native/app"]
+members = ["core", "app", "native/kit", "native/soft", "native/scene", "native/hid", "native/monitor", "native/media", "native/desk", "native/app", "native/update"]
 exclude = ["vendor", "native/vendor"]
 resolver = "2"
 

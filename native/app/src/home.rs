@@ -1,5 +1,5 @@
 //! The grid of devices, and the dialogs over it.
-use crate::app::{App, Msg, Over, Side};
+use crate::app::{App, Msg, Offer, Over, Side};
 use crate::artist::Place;
 use iced::widget::{Id, Stack, button, column, container, image, mouse_area, opaque, operation, pin, row, scrollable, space, stack, text};
 use iced::{Border, Center, Color, Element, Fill, Padding, Point, Rectangle, Shadow, Size, Task, Vector, mouse};
@@ -66,6 +66,7 @@ impl App {
 
     pub fn home_moves(&self) -> bool { self.main.is_some() && self.home.scroll != self.home.goal || self.tiles.values().any(|t| t.now != t.to) }
     pub fn scroll_step(&mut self, ms: f32) -> Task<Msg> {
+        let ms = if self.still { 10_000.0 } else { ms };
         let h = &mut self.home;
         if h.scroll == h.goal { return Task::none(); }
         // A spring without bounce: it starts and ends softly, and more wheel only moves the goal.
@@ -86,7 +87,7 @@ impl App {
     /// The device under the pointer turns a little towards it, all others go back.
     pub fn hover(&mut self, p: Point) {
         let list = self.shown();
-        let on = self.stage.is_none() && self.over.is_none();
+        let on = self.stage.is_none() && self.over.is_none() && !self.still;
         for (d, b) in list.iter().zip(self.boxes(&list).0) {
             let Some(t) = self.tiles.get_mut(&(Place::Home, d.id.clone())) else { continue };
             let (x, y) = ((p.x - b.x) / b.width, (p.y + self.home.scroll - b.y) / b.height);
@@ -123,8 +124,8 @@ impl App {
         let mut all: Stack<'_, Msg> = stack![];
         if !self.stage.as_ref().is_some_and(|s| s.covers()) { all = all.push(self.view_home()); }
         if let Some(s) = &self.stage { all = all.push(self.view_stage(s)); }
-        match self.over { Some(Over::Add) => all = all.push(self.view_add()), Some(Over::Settings) => all = all.push(self.view_settings()), None => {} }
-        if let Some(t) = &self.toast { all = all.push(self.view_toast(&t.text, t.undo.is_some())); }
+        match self.over { Some(Over::Add) => all = all.push(self.view_add()), Some(Over::Settings) => all = all.push(self.view_settings()), Some(Over::News) => all = all.push(self.view_changes()), None => {} }
+        if let Some(t) = &self.toast { all = all.push(self.view_toast(&t.text, t.offer.as_ref().map(Offer::words))); }
         all.into()
     }
     fn view_home(&self) -> Element<'_, Msg> {
@@ -136,7 +137,7 @@ impl App {
         let away = list.iter().filter(|d| !d.connected).count();
         let count = if !self.ready { "Looking for devices…".into() } else if list.is_empty() { String::new() } else { format!("{} connected{}", list.len() - away, if away > 0 { format!(", {away} not connected") } else { String::new() }) };
         let tools = row![round(t, t.panel, icon::REFRESH, Msg::Refresh), round(t, t.panel, icon::GEAR, Msg::Over(Some(Over::Settings))), self.dark_button(t)].spacing(8);
-        let head = row![text("Devices").size(30).font(SEMI).color(t.text), container(text(count).size(16).color(t.muted)).padding(Padding { top: 7.0, ..Default::default() }), space().width(Fill), tools].spacing(14).align_y(Center).height(48).width(size.width - 84.0);
+        let head = row![text("Devices").size(30).font(SEMI).color(t.text), container(text(count).size(16).color(t.muted)).padding(Padding { top: 7.0, ..Default::default() }), space().width(Fill), self.view_news().unwrap_or_else(|| space().into()), tools].spacing(14).align_y(Center).height(48).width(size.width - 84.0);
         let mut page = stack![space().width(size.width - 12.0).height(if list.is_empty() { size.height } else { high }), pin(head).x(36).y(24)];
         if self.ready && list.is_empty() { page = page.push(self.view_empty(t, size)); }
         for (n, b) in boxes.iter().enumerate() {
@@ -184,7 +185,7 @@ impl App {
     }
 
     /// A box in the middle over everything. A click beside it closes it.
-    fn dialog<'a>(&'a self, title: &'a str, width: f32, inside: Element<'a, Msg>) -> Element<'a, Msg> {
+    fn dialog<'a>(&'a self, title: String, width: f32, inside: Element<'a, Msg>) -> Element<'a, Msg> {
         let t = self.base();
         let size = self.main.as_ref().map_or(Size::ZERO, |w| w.size);
         let head = row![text(title).size(24).font(SEMI).color(t.text).width(Fill), round(t, t.surface, icon::CLOSE, Msg::Over(None))].align_y(Center);
@@ -201,7 +202,7 @@ impl App {
             draw::scroll(t, rows).into()
         };
         let foot = row![container(text("Not here? Plug it in, wake it up or pair it over Bluetooth.").size(15).color(t.muted)).width(Fill), option(t, "Open a shared file", false, Some(Msg::Item(Side::Settings, draw::Msg::File("device".into())))).padding([13, 18]), option(t, "Look again", false, Some(Msg::Refresh)).padding([13, 18])].spacing(16).align_y(Center);
-        self.dialog("Add device", 820.0, column![container(inside).max_height((self.main.as_ref().map_or(600.0, |w| w.size.height) - 260.0).max(120.0)), foot].spacing(18).into())
+        self.dialog("Add device".into(), 820.0, column![container(inside).max_height((self.main.as_ref().map_or(600.0, |w| w.size.height) - 260.0).max(120.0)), foot].spacing(18).into())
     }
     fn view_pick(&self, d: &Device) -> Element<'static, Msg> {
         let t = self.color(&d.id);
@@ -212,14 +213,19 @@ impl App {
     }
     fn view_settings(&self) -> Element<'_, Msg> {
         let t = self.base();
-        let items = draw::items(t, &self.settings.items(&self.services.memory, &self.desk.shown()), &self.states[1], 412.0).map(|m| Msg::Item(Side::Settings, m));
-        self.dialog("Settings", 460.0, container(draw::scroll(t, items)).max_height((self.main.as_ref().map_or(600.0, |w| w.size.height) - 180.0).max(120.0)).into())
+        let items = draw::items(t, &self.settings.items(&self.services.memory, &self.desk.shown()), &self.states[1], 396.0).map(|m| Msg::Item(Side::Settings, m));
+        self.dialog("Settings".into(), 460.0, container(draw::scroll(t, container(items).padding(Padding { right: 16.0, ..Default::default() }))).max_height((self.main.as_ref().map_or(600.0, |w| w.size.height) - 180.0).max(120.0)).into())
     }
-    pub fn view_toast(&self, words: &str, undo: bool) -> Element<'_, Msg> {
+    pub fn view_toast(&self, words: &str, offer: Option<&'static str>) -> Element<'_, Msg> {
         let (bg, fg) = if self.dark { ("#f4f5f7", "#14161a") } else { ("#1d2126", "#ffffff") };
         let (bg, fg) = (kit::theme::color(bg), kit::theme::color(fg));
         let mut r = row![text(words.to_string()).size(15).font(SEMI).color(fg)].spacing(18).align_y(Center);
-        if undo { r = r.push(button(text("Undo").size(15).font(SEMI)).padding([8, 0]).on_press(Msg::Undo).style(move |_: &iced::Theme, _| iced::widget::button::Style { text_color: fg, border: Border::default(), ..Default::default() })); }
+        if let Some(o) = offer { r = r.push(button(text(o).size(15).font(SEMI)).padding([8, 0]).on_press(Msg::Undo).style(move |_: &iced::Theme, _| iced::widget::button::Style { text_color: fg, border: Border::default(), ..Default::default() })); }
         container(container(r).padding([17, 26]).max_width(640).style(move |_: &iced::Theme| iced::widget::container::Style { shadow: shadow(0.25), ..plate(bg, 28.0) })).width(Fill).height(Fill).align_x(Center).align_y(iced::Bottom).padding(24).into()
     }
+}
+
+/// Words in a sheet over the window.
+pub fn shadow_sheet<'a>(app: &'a App, title: String, inside: Element<'static, Msg>) -> Element<'a, Msg> {
+    app.dialog(title, 560.0, container(draw::scroll(app.base(), container(inside).padding(Padding { right: 16.0, ..Default::default() }))).max_height((app.main.as_ref().map_or(600.0, |w| w.size.height) - 180.0).max(120.0)).into())
 }

@@ -27,7 +27,11 @@
     ],
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerHooks": "packaging/installer.nsh",
+        "customLanguageFiles": {
+          "English": "packaging/English.nsh"
+        }
       },
       "webviewInstallMode": {
         "type": "skip"

@@ -1,0 +1,27 @@
+[package]
+name = "update"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+
+[dependencies]
+desktopus-core = { path = "../../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "7"
+sha2 = "0.10"
+
+# Windows and macOS bring encryption and the list of trusted certificates with them.
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+ureq = { version = "3", default-features = false, features = ["native-tls-no-default"] }
+[target.'cfg(target_os = "linux")'.dependencies]
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
+# Unpacks the Mac app. The tests do it on every system.
+[target.'cfg(target_os = "macos")'.dependencies]
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
+[dev-dependencies]
+flate2 = "1"
+tar = { version = "0.4", default-features = false }

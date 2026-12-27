@@ -20,6 +20,7 @@ pages-media = { path = "../media" }
 pages-monitor = { path = "../monitor" }
 scene = { path = "../scene" }
 soft = { path = "../soft" }
+update = { path = "../update" }
 bytes = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 bytemuck = { version = "1", features = ["extern_crate_alloc"] }

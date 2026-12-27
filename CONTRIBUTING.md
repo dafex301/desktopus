@@ -86,7 +86,8 @@ cargo run -p desktopus-core -- studio
 | `core/src/studio` | Cameras, microphones and the OBS connection |
 | `core/tests` | The engine running against simulated devices and a simulated OBS |
 | `tests` | Colour maths and presets of the interface, and a check of every 3D model, for Node 22.7 or newer |
-| `tools` | A preview page for people who make 3D models. Not part of the app |
+| `tools` | The version tool, checks, and a preview page for people who make 3D models. Not part of the app |
+| `packaging`, `native/app/packaging` | What the Linux packages and the Windows installer need besides the program |
 | `app` | Window, tray and startup |
 | `ui` | The interface, plain HTML, CSS and JavaScript |
 | `ui/models` | One 3D model per file, data only |
@@ -106,8 +107,19 @@ Unsure, or it is too much to read? Ask for a smaller one. Nobody is owed a merge
 
 ## Make a release
 
-For maintainers: set the version in `Cargo.toml` and `native/app/tauri.conf.json`, run `cargo check`, commit, and push a tag such as `v0.2.0`.
-GitHub builds the app for Windows and macOS and leaves a draft. Try the files, write what is new, and publish it.
+For maintainers. While you work, write what users will notice under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md): short bullets in plain words,
+no links and no HTML, because the app shows them as text. Then:
+
+1. `node tools/version.mjs 0.2.0` writes the version everywhere and gives "Unreleased" its number and date. Without a number it only checks that all files agree.
+2. Run the tests, commit, and get the commit onto `main`.
+3. Tag it and push the tag: `git tag v0.2.0`, `git push origin v0.2.0`. GitHub builds everything and leaves a **draft** with the text from the changelog.
+4. **Try the files of the draft**, at least the Windows installer over the version before. Nobody else sees a draft, and no app finds it.
+5. **Publish it as the latest release. From then on everybody gets it**, most of them within a day and without doing anything.
+
+A mistake is out? Publish a higher version. Apps never go back to a lower one, so deleting a release only helps those who do not have it yet.
+Never change a file in a published release, and never rename one: the app looks for exactly these names. Their checksums are in
+`latest.json`, which the workflow makes, so apps refuse a file that was changed later and find no release without it. "Pre-release" keeps apps from finding a version.
+
 To only build, start the `release` workflow by hand.
 
 By contributing you agree that your work is published under the [MIT licence](LICENSE).

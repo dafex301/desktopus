@@ -1,12 +1,15 @@
 //! Files on disk: imported device definitions, 3D models and backups.
 use crate::definition::{self, Definition, Family, Kind};
 use crate::model::DeviceState;
+use crate::monitor::{scenes::Scene, Stored};
 use crate::Result;
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 // Every file in core/devices, collected by build.rs.
 include!(concat!(env!("OUT_DIR"), "/built_in.rs"));
@@ -41,6 +44,41 @@ pub struct UserModel {
 
 const MOST_MODEL: usize = 200_000;
 
+/// Settings in the data folder itself, and folders with more of them. Backups, pictures and what a device last held are
+/// not among them.
+const SMALL: [&str; 4] = ["window.json", "sound.json", "theme.txt", "no-battery-alerts.txt"];
+const SMALL_FOLDERS: [&str; 4] = ["devices", "models", "monitors", "studio"];
+const OWN_SCENES: &str = "monitors/own.scenes.json";
+/// Where the settings go that `start_over` puts away.
+const RESET: &str = "before-reset";
+
+type Tell = fn(&str);
+static NOTES: Mutex<(Option<Tell>, Vec<String>)> = Mutex::new((None, vec![]));
+
+/// For the log. This crate has none, so the program says with `on_note` where these go; until then they wait.
+pub fn note(text: impl Into<String>) {
+    let text = text.into();
+    let tell = {
+        let mut notes = NOTES.lock().unwrap_or_else(|e| e.into_inner());
+        if notes.0.is_none() && notes.1.len() < 50 {
+            notes.1.push(text.clone());
+        }
+        notes.0
+    };
+    if let Some(tell) = tell {
+        tell(&text);
+    }
+}
+
+pub fn on_note(tell: Tell) {
+    let early = {
+        let mut notes = NOTES.lock().unwrap_or_else(|e| e.into_inner());
+        notes.0 = Some(tell);
+        std::mem::take(&mut notes.1)
+    };
+    early.iter().for_each(|t| tell(t));
+}
+
 pub struct Store {
     home: PathBuf,
 }
@@ -68,6 +106,180 @@ impl Store {
 
     pub fn home(&self) -> &Path {
         &self.home
+    }
+
+    /// Once at the start of the program, before anything reads a setting, and only in the first running copy of it.
+    /// Keeps the settings of the version before, and repairs what a crash or a power cut left.
+    pub fn prepare(&self, version: &str) {
+        self.sweep();
+        self.keep_before(version);
+        for name in self.small_files().iter().filter(|n| n.ends_with(".json")) {
+            let _ = self.small(name, |b| fits(name, b));
+        }
+    }
+
+    /// Names below the data folder, with `/`.
+    fn small_files(&self) -> Vec<String> {
+        let own = SMALL.iter().filter(|n| self.home.join(n).is_file()).map(|n| n.to_string());
+        let more = SMALL_FOLDERS.iter().flat_map(|f| {
+            json_files(&self.home.join(f)).into_iter().filter_map(move |p| Some(format!("{f}/{}", p.file_name()?.to_str()?)))
+        });
+        own.chain(more).collect()
+    }
+
+    /// What a crash can leave: parts of files that were never finished.
+    fn sweep(&self) {
+        let old = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e > Duration::from_secs(3600)));
+        for folder in std::iter::once("").chain(SMALL_FOLDERS).chain(["last", "backups"]) {
+            for path in fs::read_dir(self.home.join(folder)).into_iter().flatten().flatten().map(|e| e.path()) {
+                let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                if name.ends_with(".tmp") && old(&path) {
+                    let _ = fs::remove_file(&path);
+                } else if folder.is_empty() && name.starts_with("half-") {
+                    let _ = fs::remove_dir_all(&path);
+                }
+            }
+        }
+    }
+
+    /// Before a new version runs for the first time, the small files are copied to `before-<old version>`.
+    fn keep_before(&self, version: &str) {
+        let mark = self.home.join("version.txt");
+        let old = fs::read_to_string(&mark).unwrap_or_default().trim().to_string();
+        if old == version {
+            return;
+        }
+        let files = self.small_files();
+        if !files.is_empty() {
+            let safe: String = old.chars().filter(|c| c.is_ascii_alphanumeric() || ".+-".contains(*c)).take(40).collect();
+            // Versions up to 0.1.1 did not write down which one they are.
+            let name = format!("before-{}", if safe.is_empty() || safe == "reset" { "older" } else { &safe });
+            let half = self.home.join(format!("half-{name}"));
+            let copy = || -> std::io::Result<()> {
+                let _ = fs::remove_dir_all(&half);
+                for f in &files {
+                    fs::create_dir_all(half.join(f).parent().unwrap())?;
+                    fs::copy(self.home.join(f), half.join(f))?;
+                }
+                fs::write(half.join("saved-at.txt"), now().to_string())?;
+                let _ = fs::remove_dir_all(self.home.join(&name));
+                fs::rename(&half, self.home.join(&name))
+            };
+            if let Err(e) = copy() {
+                // Tried again at the next start, because the mark stays as it is.
+                return note(format!("The settings of the version before were not copied: {e}"));
+            }
+        }
+        let folders = fs::read_dir(&self.home).into_iter().flatten().flatten().map(|e| e.path());
+        let mut kept: Vec<(u64, PathBuf)> = folders
+            .filter(|p| p.is_dir() && p.file_name().is_some_and(|n| n != RESET && n.to_string_lossy().starts_with("before-")))
+            .map(|p| (fs::read_to_string(p.join("saved-at.txt")).ok().and_then(|t| t.trim().parse().ok()).unwrap_or(0), p))
+            .collect();
+        kept.sort();
+        for (_, old) in kept.iter().rev().skip(2) {
+            let _ = fs::remove_dir_all(old);
+        }
+        if let Err(e) = write_text(&mark, version) {
+            note(e);
+        }
+    }
+
+    /// Reads a small file with care. One that does not fit is renamed to `*.broken`, and its copy in `good`, from the last
+    /// time it could be read, takes its place. None when there is nothing. An error means that the file is still there but
+    /// out of reach: do not write over it.
+    pub fn small(&self, name: &str, fits: impl Fn(&[u8]) -> bool) -> Result<Option<Vec<u8>>> {
+        let (path, good) = (self.home.join(name), self.home.join("good").join(name));
+        let why = match patient(|| fs::read(&path)) {
+            Ok(bytes) if fits(&bytes) => {
+                if fs::read(&good).ok().as_ref() != Some(&bytes) {
+                    write_bytes(&good, &bytes).unwrap_or_else(note);
+                }
+                return Ok(Some(bytes));
+            }
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            Ok(_) => "is damaged".to_string(),
+            Err(e) => format!("cannot be read ({e})"),
+        };
+        let aside = PathBuf::from(format!("{}.broken", path.display()));
+        if let Err(e) = patient(|| fs::rename(&path, &aside)) {
+            let text = format!("{name} {why}, and could not be set aside: {e}");
+            note(&*text);
+            return Err(text);
+        }
+        let last = fs::read(&good).ok().filter(|b| fits(b));
+        match &last {
+            Some(bytes) => {
+                note(format!("{name} {why}. It is kept as {name}.broken, and its last good copy is used."));
+                write_bytes(&path, bytes)?;
+            }
+            None => note(format!("{name} {why}. It is kept as {name}.broken, and Desktopus goes on without it.")),
+        }
+        Ok(last)
+    }
+
+    /// Back to the first start: the settings go to `before-reset`, where one set is kept. What devices held before
+    /// Desktopus changed them stays, and so do their backups. `window.json` goes too, so use `Memory::start_over`.
+    pub fn start_over(&self) -> Result<()> {
+        let (to, old) = (self.home.join(RESET), self.home.join("half-old-reset"));
+        let files: Vec<String> = self
+            .small_files()
+            .into_iter()
+            .filter(|n| !n.starts_with("studio/") && (!n.starts_with("monitors/") || n == OWN_SCENES))
+            .collect();
+        if files.is_empty() {
+            return Ok(());
+        }
+        let _ = fs::remove_dir_all(&old);
+        let had = to.exists();
+        if had {
+            patient(|| fs::rename(&to, &old)).map_err(|e| format!("The settings from the last time could not be moved: {e}"))?;
+        }
+        let mut moved = vec![];
+        let result = files.iter().try_for_each(|f| {
+            let target = to.join(f);
+            fs::create_dir_all(target.parent().unwrap())?;
+            patient(|| fs::rename(self.home.join(f), &target))?;
+            moved.push(f);
+            Ok::<_, std::io::Error>(())
+        });
+        if let Err(e) = result {
+            // All or nothing. The old set goes back only once nothing of the new one is in its place.
+            let back = moved.iter().all(|f| patient(|| fs::rename(to.join(f), self.home.join(f))).is_ok());
+            if back {
+                let _ = fs::remove_dir_all(&to);
+                if had {
+                    let _ = fs::rename(&old, &to);
+                }
+            }
+            return Err(format!("Desktopus could not start over: {e}"));
+        }
+        let _ = fs::remove_dir_all(&old);
+        // The same settings again. They must not come back by themselves.
+        let _ = fs::remove_dir_all(self.home.join("good"));
+        // Which file holds the equalizer's settings from before Desktopus is no choice, it is the way back.
+        let sound = fs::read(to.join("sound.json")).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+        if let Some(name) = sound.and_then(|s| s.get("backup").filter(|b| b.is_string()).cloned()) {
+            write(&self.home.join("sound.json"), &serde_json::json!({ "backup": name }))?;
+        }
+        Ok(())
+    }
+
+    /// The user's own device files, without those that cannot be used.
+    pub fn own_definitions(&self) -> Vec<Definition> {
+        json_files(&self.home.join("devices")).iter().filter_map(|p| definition::import(&fs::read_to_string(p).ok()?).ok()).collect()
+    }
+
+    /// The monitor scenes the user saved.
+    pub fn own_scenes(&self) -> Result<Vec<Scene>> {
+        match fs::read(self.home.join(OWN_SCENES)) {
+            Ok(b) => serde_json::from_slice(&b).map_err(|e| format!("Your scenes cannot be read: {e}")),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(vec![]),
+            Err(e) => Err(format!("Your scenes cannot be read: {e}")),
+        }
+    }
+
+    pub fn save_own_scenes(&self, scenes: &[Scene]) -> Result<()> {
+        write(&self.home.join(OWN_SCENES), &scenes)
     }
 
     /// Imported definitions come first, so they win over built-in ones.
@@ -117,6 +329,7 @@ impl Store {
 
     pub fn remove_model(&self, id: &str) -> Result<()> {
         check_id(id)?;
+        let _ = fs::remove_file(self.home.join("good/models").join(format!("{id}.json")));
         match fs::remove_file(self.home.join("models").join(format!("{id}.json"))) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("Could not remove {id}: {e}")),
             _ => Ok(()),
@@ -124,7 +337,7 @@ impl Store {
     }
 
     pub fn save_backup(&self, device: &str, name: &str, state: &DeviceState, auto: bool) -> Result<Backup> {
-        let mut saved_at = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_millis() as u64;
+        let mut saved_at = now();
         // Two in the same millisecond must not replace each other.
         let file = |at: u64| format!("{}-{at}.json", device.replace(':', "-"));
         while self.home.join("backups").join(file(saved_at)).exists() {
@@ -178,6 +391,35 @@ impl Store {
         list.sort_by_key(|b| std::cmp::Reverse(b.saved_at));
         list
     }
+}
+
+fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Whether a small file holds what its name promises.
+fn fits(name: &str, bytes: &[u8]) -> bool {
+    match name {
+        "window.json" => serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(bytes).is_ok(),
+        "sound.json" => serde_json::from_slice::<crate::sound::Settings>(bytes).is_ok(),
+        OWN_SCENES => serde_json::from_slice::<Vec<Scene>>(bytes).is_ok(),
+        _ if name.starts_with("monitors/") => serde_json::from_slice::<Stored>(bytes).is_ok(),
+        _ => serde_json::from_slice::<serde_json::Value>(bytes).is_ok(),
+    }
+}
+
+/// A virus scanner or a backup program can hold a file for a moment.
+fn patient<T>(job: impl Fn() -> std::io::Result<T>) -> std::io::Result<T> {
+    for _ in 0..5 {
+        match job() {
+            // 32 and 33: another program uses the file.
+            Err(e) if cfg!(windows) && (e.kind() == ErrorKind::PermissionDenied || matches!(e.raw_os_error(), Some(32 | 33))) => {
+                std::thread::sleep(Duration::from_millis(20))
+            }
+            done => return done,
+        }
+    }
+    job()
 }
 
 fn json_files(dir: &Path) -> Vec<PathBuf> {
@@ -236,12 +478,24 @@ pub fn save_share(dir: &Path, name: &str, text: &str) -> Result<String> {
     }
     let slug: String = name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).take(60).collect();
     let slug = slug.split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
-    let slug = if slug.is_empty() { "device".into() } else { slug };
+    save_new(dir, if slug.is_empty() { "device" } else { &slug }, ".desktopus.json", text)
+}
+
+/// A new file `<name><ending>`, or with a number behind the name when that is taken. Returns what it is called.
+pub fn save_new(dir: &Path, name: &str, ending: &str, text: &str) -> Result<String> {
     for n in 1..1000 {
-        let file = if n == 1 { format!("{slug}.desktopus.json") } else { format!("{slug}-{n}.desktopus.json") };
-        match fs::OpenOptions::new().write(true).create_new(true).open(dir.join(&file)) {
-            Ok(mut f) => return std::io::Write::write_all(&mut f, text.as_bytes()).map(|_| file).map_err(|e| e.to_string()),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+        let file = if n == 1 { format!("{name}{ending}") } else { format!("{name}-{n}{ending}") };
+        let path = dir.join(&file);
+        match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(mut f) => {
+                return f.write_all(text.as_bytes()).and_then(|_| f.sync_all()).map(|_| file).map_err(|e| {
+                    // Half a file helps nobody. It is ours, because it was just made.
+                    drop(f);
+                    let _ = fs::remove_file(&path);
+                    format!("Could not save the file: {e}")
+                })
+            }
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
             Err(e) => return Err(format!("Could not save the file: {e}")),
         }
     }
@@ -252,11 +506,23 @@ pub(crate) fn write<T: Serialize>(path: &Path, value: &T) -> Result<()> {
     write_text(path, &serde_json::to_string_pretty(value).map_err(|e| e.to_string())?)
 }
 
-fn write_text(path: &Path, text: &str) -> Result<()> {
+/// The file is either the old one or the new one, whatever happens in between.
+pub fn write_text(path: &Path, text: &str) -> Result<()> {
+    write_bytes(path, text.as_bytes())
+}
+
+fn write_bytes(path: &Path, bytes: &[u8]) -> Result<()> {
+    static TURN: AtomicU64 = AtomicU64::new(0);
     fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
-    // Write next to it and rename, so a crash cannot leave half a file.
-    let temp = path.with_extension("tmp");
-    fs::write(&temp, text).and_then(|_| fs::rename(&temp, path)).map_err(|e| format!("Could not save {}: {e}", path.display()))
+    // An own name each time: two threads, or two programs, may save the same file at once.
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let temp = path.with_file_name(format!("{name}.{}-{}.tmp", std::process::id(), TURN.fetch_add(1, Ordering::Relaxed)));
+    // On the disk before the rename, or a power cut leaves the new name with nothing in it.
+    let put = || fs::File::create(&temp).and_then(|mut f| f.write_all(bytes).and_then(|_| f.sync_all()));
+    put().and_then(|_| patient(|| fs::rename(&temp, path))).map_err(|e| {
+        let _ = fs::remove_file(&temp);
+        format!("Could not save {}: {e}", path.display())
+    })
 }
 
 /// docs/devices.md. A test keeps the file equal to this.
@@ -377,5 +643,117 @@ mod tests {
         store.remove_model("my-mouse-2").unwrap();
         store.remove_model("my-mouse-2").unwrap();
         assert!(store.models().is_empty());
+    }
+
+    fn put(home: &Path, name: &str, text: &str) {
+        fs::create_dir_all(home.join(name).parent().unwrap()).unwrap();
+        fs::write(home.join(name), text).unwrap();
+    }
+    fn get(home: &Path, name: &str) -> String {
+        fs::read_to_string(home.join(name)).unwrap_or_else(|_| "nothing".into())
+    }
+    fn names(home: &Path, start: &str) -> Vec<String> {
+        let mut all: Vec<String> = fs::read_dir(home).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).filter(|n| n.starts_with(start)).collect();
+        all.sort();
+        all
+    }
+
+    #[test]
+    fn a_damaged_file_gives_way_to_its_last_good_copy() {
+        let store = Store::new(folder("damaged"));
+        let home = store.home();
+        put(home, "window.json", "{\"theme\": \"dark\"}");
+        put(home, "monitors/A.json", "{\"name\":\"A\",\"saved_at\":1,\"values\":{},\"balance\":{}}");
+        put(home, OWN_SCENES, "[]");
+        store.prepare("1.0.0");
+        for (name, bad) in [("window.json", "{\"theme\": \"da"), ("monitors/A.json", "{}"), (OWN_SCENES, "\0\0\0\0")] {
+            let good = get(home, name);
+            put(home, name, bad);
+            store.prepare("1.0.0");
+            assert_eq!((get(home, name), get(home, &format!("{name}.broken"))), (good, bad.to_string()));
+        }
+    }
+
+    #[test]
+    fn a_damaged_file_without_a_copy_is_set_aside_and_one_is_kept() {
+        let store = Store::new(folder("aside"));
+        for bad in ["", "[1", "[2"] {
+            put(store.home(), "sound.json", bad);
+            store.prepare("1.0.0");
+            assert_eq!((get(store.home(), "sound.json"), get(store.home(), "sound.json.broken")), ("nothing".into(), bad.to_string()));
+        }
+        assert_eq!(names(store.home(), "sound"), ["sound.json.broken"]);
+    }
+
+    #[test]
+    fn a_file_the_user_removed_does_not_come_back() {
+        let store = Store::new(folder("gone"));
+        put(store.home(), "window.json", "{}");
+        store.save_model("mine", "{}").unwrap();
+        store.prepare("1.0.0");
+        fs::remove_file(store.home().join("window.json")).unwrap();
+        store.remove_model("mine").unwrap();
+        store.prepare("1.0.0");
+        assert!(!store.home().join("window.json").exists() && store.models().is_empty());
+        assert!(!store.home().join("good/models/mine.json").exists());
+    }
+
+    #[test]
+    fn a_new_version_keeps_the_settings_of_the_last_two() {
+        let store = Store::new(folder("versions"));
+        let home = store.home();
+        store.prepare("0.0.1");
+        assert!(names(home, "before-").is_empty(), "nothing to keep at the first start");
+        fs::remove_file(home.join("version.txt")).unwrap();
+        put(home, "pictures/a.png", "large");
+        put(home, "backups/a.json", "{}");
+        put(home, "devices/a.json", "{}");
+        put(home, "before-reset/window.json", "{}");
+        for (n, version) in ["0.1.2", "0.1.2", "0.1.3", "0.2.0", "0.1.3"].iter().enumerate() {
+            put(home, "window.json", &format!("{{\"n\": {n}}}"));
+            store.prepare(version);
+            std::thread::sleep(Duration::from_millis(3));
+        }
+        // From 0.2.0 back to 0.1.3: what the newer version had is safe.
+        assert_eq!(names(home, "before-"), ["before-0.1.3", "before-0.2.0", "before-reset"]);
+        assert_eq!(get(home, "before-0.2.0/window.json"), "{\"n\": 4}");
+        assert_eq!(get(home, "before-0.1.3/devices/a.json"), "{}");
+        assert!(!home.join("before-0.2.0/pictures").exists() && !home.join("before-0.2.0/backups").exists());
+        assert_eq!(get(home, "version.txt"), "0.1.3");
+        assert!(names(home, "half-").is_empty());
+    }
+
+    #[test]
+    fn saving_from_many_threads_never_leaves_half_a_file() {
+        let store = Store::new(folder("threads"));
+        let path = store.home().join("window.json");
+        std::thread::scope(|s| {
+            for n in 0..6 {
+                let path = &path;
+                s.spawn(move || for _ in 0..8 { write_text(path, &format!("[{}]", vec![n.to_string(); 3000].join(","))).unwrap() });
+            }
+            for _ in 0..40 {
+                if let Ok(t) = fs::read_to_string(&path) { serde_json::from_str::<Vec<u32>>(&t).unwrap(); }
+            }
+        });
+        assert_eq!(names(store.home(), ""), ["window.json"]);
+    }
+
+    #[test]
+    fn starting_over_moves_the_settings_and_keeps_the_way_back() {
+        let store = Store::new(folder("over"));
+        let home = store.home();
+        let kept = ["backups/a.json", "studio/camera-1.json", "monitors/A.json", "last/a.json"];
+        let gone = ["window.json", "devices/a.json", "models/a.json", OWN_SCENES, "no-battery-alerts.txt"];
+        for turn in ["1", "2"] {
+            for name in kept.iter().chain(&gone) { put(home, name, turn); }
+            put(home, "sound.json", "{\"outputs\":{},\"presets\":[],\"backup\":\"equalizer.txt\"}");
+            put(home, "good/window.json", turn);
+            store.start_over().unwrap();
+            for name in kept { assert_eq!(get(home, name), turn, "{name}"); }
+            for name in gone { assert_eq!((get(home, name), get(home, &format!("before-reset/{name}"))), ("nothing".into(), turn.to_string()), "{name}"); }
+            assert_eq!(serde_json::from_str::<serde_json::Value>(&get(home, "sound.json")).unwrap(), serde_json::json!({ "backup": "equalizer.txt" }));
+            assert!(!home.join("good").exists() && names(home, "half-").is_empty());
+        }
     }
 }

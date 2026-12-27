@@ -56,7 +56,7 @@ fn show(text: &str) {
     }
     #[cfg(target_os = "linux")]
     n.appname("Desktopus").icon("Desktopus");
-    if let Err(e) = n.show() { eprintln!("No notification: {e}"); }
+    if let Err(e) = n.show() { crate::log::note(format!("No notification: {e}")); }
 }
 
 fn tooltip(levels: &[(String, Battery)]) -> String {

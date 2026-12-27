@@ -3,15 +3,22 @@
 mod app;
 mod artist;
 mod home;
+mod news;
 mod panel;
 mod stage;
 
 use kit::iced;
 
 fn main() -> iced::Result {
+    // After an update the old copy may need a moment to end.
+    update::wait_for_old();
     let hidden = desk::startup::hidden();
     // A second start only shows the window of the first.
     let Some(_only) = desk::single::first(|| app::post(app::Msg::Show(None))) else { return Ok(()) };
+    desk::log::start();
+    desktopus_core::store::Store::system().prepare(news::VERSION);
+    // Before any window: a version that was fetched last time is put in now.
+    if news::at_start(hidden) { desk::log::end(); return Ok(()); }
     // Together with the 3D pictures at most half of the processor, at ordinary priority: sound and games come first.
     let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
     let _ = rayon::ThreadPoolBuilder::new().num_threads((cores / 8).max(1)).build_global();
