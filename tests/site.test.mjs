@@ -10,7 +10,7 @@ test("docs/tested-devices.md is current: node tools/site.mjs --docs", () => {
   assert.equal(fs.readFileSync(new URL("../docs/tested-devices.md", import.meta.url), "utf8").replaceAll("\r\n", "\n"), docs(all));
 });
 test("every link and picture inside the website exists", () => {
-  for (const [f, text] of pages) for (const [, to] of text.matchAll(/(?:href|src|action|data-turn)="\/desktopus\/([^"#?]*)/g)) {
+  for (const [f, text] of pages) for (const [, to] of text.matchAll(/(?:href|src|action|data-live)="\/desktopus\/([^"#?]*)/g)) {
     const at = to === "" || to.endsWith("/") ? `${to}index.html` : to;
     assert.ok(files.has(at), `${f} points to ${to}`);
   }

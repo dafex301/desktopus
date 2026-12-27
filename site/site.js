@@ -1,39 +1,41 @@
-// A device turns while the pointer is on its card, as in the app. The thirteen views load at the first touch of the pointer.
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
+// Without 3D the still pictures stay, and everything else works as well.
+const calm = matchMedia("(prefers-reduced-motion: reduce)"), hovers = matchMedia("(hover: hover)");
+const address = document.currentScript.dataset.live;
+let live = null, loading;
+const load3d = () => (loading ??= import(address).then((m) => (live = m), (e) => { console.warn("3D:", e); return null; }));
+const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 300));
+
 function wire(root) {
-  for (const pic of root.querySelectorAll(".pic")) {
-    const box = pic.closest(".card, .stage"), last = 12, mid = last / 2;
-    let over, at = mid, to = mid, busy = false;
-    const step = () => {
-      at += (to - at) * 0.22;
-      if (Math.abs(to - at) < 0.05) at = to;
-      if (over) over.style.backgroundPositionX = `${(Math.round(at) / last) * 100}%`;
-      // At rest the sharper still picture is back.
-      if (at === mid && to === mid) pic.classList.remove("turning");
-      busy = at !== to;
-      if (busy) requestAnimationFrame(step);
-    };
-    const go = (n) => { to = n; if (!busy) { busy = true; requestAnimationFrame(step); } };
-    const load = () => {
-      if (over) return;
-      const image = new Image();
-      over = document.createElement("i");
-      image.onload = () => { over.style.backgroundImage = `url(${pic.dataset.turn})`; pic.append(over); pic.classList.add("ready"); };
-      image.src = pic.dataset.turn;
-    };
-    // Where it is now, and to start from where another picture of the same device was.
-    pic.turned = () => at;
-    pic.from = (n) => { load(); if (n === mid || !pic.classList.contains("ready")) return; at = n; over.style.backgroundPositionX = `${(n / last) * 100}%`; pic.classList.add("turning"); go(mid); };
-    pic.load = load;
-    box.addEventListener("pointermove", (e) => {
-      if (e.pointerType !== "mouse" || calm.matches) return;
-      load();
-      if (!pic.classList.contains("ready")) return;
-      pic.classList.add("turning");
-      const r = box.getBoundingClientRect();
-      go(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * last);
+  // A device turns with the pointer on its card, as in the app.
+  for (const card of root.querySelectorAll("a.card")) {
+    const pic = card.querySelector(".pic");
+    if (!pic) continue;
+    card.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse" || calm.matches || card.closest(".over")) return;
+      const r = card.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * 2 - 1, y = ((e.clientY - r.top) / r.height) * 2 - 1;
+      card.over = true;
+      load3d().then((l) => { if (l && card.over) { l.taken(pic); l.aim(pic, -x * 0.75, -y * 0.25); } });
     });
-    box.addEventListener("pointerleave", () => { if (over) go(mid); });
+    card.addEventListener("pointerleave", () => { card.over = false; live?.home(pic); });
+  }
+  // On its own page it can be dragged all the way round.
+  const stage = root.querySelector(".stage"), pic = stage?.querySelector(".pic");
+  if (stage) {
+    let grab;
+    stage.addEventListener("pointerdown", (e) => {
+      if (e.button || !live) return;
+      live.taken(pic);
+      const [x, y] = live.angle(pic);
+      grab = { x: e.clientX, y: e.clientY, from: [x, y] };
+      stage.setPointerCapture(e.pointerId);
+      stage.classList.add("held");
+    });
+    stage.addEventListener("pointermove", (e) => {
+      if (grab) live.aim(pic, grab.from[0] - ((e.clientX - grab.x) * 7) / stage.clientWidth, Math.max(-0.9, Math.min(0.6, grab.from[1] - ((e.clientY - grab.y) * 5) / stage.clientWidth)));
+    });
+    const drop = () => { grab = null; stage.classList.remove("held"); };
+    stage.addEventListener("pointerup", drop);
+    stage.addEventListener("pointercancel", drop);
   }
 
   const search = root.querySelector("#search");
@@ -57,6 +59,33 @@ function wire(root) {
 }
 wire(document);
 
+/** Brings the page on screen to life, once it stands still. */
+async function wake() {
+  if (navigator.connection?.saveData) return;
+  const page = document.querySelector(".page"), stage = page.querySelector(".stage .pic"), cards = [...page.querySelectorAll("a.card .pic")];
+  if (!stage && !cards.length) return;
+  const l = await load3d();
+  if (!l || !page.isConnected) return;
+  if (stage) { if (!stage.classList.contains("live")) l.greet(stage); return; }
+  l.greet(cards.find((p) => { const r = p.getBoundingClientRect(); return r.top >= 0 && r.bottom < innerHeight; }) ?? cards[0]);
+  // The shapes that take a moment, so that they are there when the pointer comes.
+  if (hovers.matches) for (const p of cards.slice(0, 3)) await l.prepare(p.dataset.look);
+}
+addEventListener("load", () => idle(wake));
+// Without a pointer, the card in the middle looks around when the page stops moving.
+let still, seenLast;
+addEventListener("scroll", () => {
+  if (hovers.matches) return;
+  clearTimeout(still);
+  still = setTimeout(() => {
+    const far = (p) => { const r = p.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - innerHeight / 2); };
+    const pic = [...document.querySelectorAll("a.card .pic")].sort((a, b) => far(a) - far(b))[0];
+    if (!live || !pic || pic === seenLast || far(pic) > innerHeight / 3 || document.querySelector(".over")) return;
+    seenLast = pic;
+    live.greet(pic);
+  }, 220);
+}, { passive: true });
+
 // A card opens as in the app: its colour grows over the whole window, its device moves to its new place, then the words come.
 // Going back is the same the other way round. The links stay links, for everyone without this script or with calm motion.
 const pages = new Map(), EASE = "cubic-bezier(.65, 0, .35, 1)", LONG = 560;
@@ -75,26 +104,34 @@ function get(path) {
   }
   return pages.get(path);
 }
-const cardOf = (page, path) => [...page.querySelectorAll("a.card")].find((a) => a.pathname === path);
+// A card, a line of the list or the name of a brand: each opens its page out of itself.
+const DOORS = "a.card, .all a, .brands a";
+const doorOf = (page, path) => [...page.querySelectorAll(DOORS)].find((a) => a.pathname === path && !a.closest("[hidden]"));
 const seen = (el) => { const r = el?.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? r : undefined; };
 
 /** The big page `over` grows out of the card, or shrinks into it. */
-async function morph(over, card, open) {
-  const r = seen(card), all = [], pic = over.querySelector(".stage .pic");
+async function morph(over, door, open) {
+  const card = door?.closest("tr") ?? door, r = seen(card), all = [], pic = over.querySelector(".stage .pic");
   const play = (el, frames, more) => { if (el) all.push(el.animate(frames, { duration: LONG, easing: EASE, fill: "both", ...more, ...(open ? {} : { direction: "reverse" }) })); };
   if (r) {
-    const small = card.querySelector(".pic"), a = small.getBoundingClientRect(), b = pic.getBoundingClientRect(), k = a.width / b.width;
     // The words fade before the page shrinks, and come once it is open.
-    const wait = open ? 0 : 160, round = getComputedStyle(card).borderRadius;
+    const wait = open ? 0 : 160, small = card.querySelector(".pic"), name = card.querySelector("b"), round = small ? getComputedStyle(card).borderRadius : "14px";
     play(over, { clipPath: [`inset(${r.top}px ${over.clientWidth - r.right}px ${over.clientHeight - r.bottom}px ${r.left}px round ${round})`, "inset(0px 0px 0px 0px round 0px)"] }, { delay: wait });
-    play(pic, { transform: [`translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${k})`, "none"] }, { delay: wait });
-    // The name on the card.
-    const name = card.querySelector("b"), n = name.getBoundingClientRect(), label = name.cloneNode(true);
-    Object.assign(label.style, { left: `${n.left}px`, top: `${n.top + over.scrollTop}px`, width: `${n.width}px`, fontSize: getComputedStyle(name).fontSize });
-    over.append(label);
-    play(label, { opacity: [1, 0] }, { duration: 160, delay: open ? 0 : LONG });
-    if (open) pic.from(small.turned()); else small.from(pic.turned());
-    all.done = () => label.remove();
+    if (small) {
+      const a = small.getBoundingClientRect(), b = pic.getBoundingClientRect();
+      play(pic, { transform: [`translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${a.width / b.width})`, "none"] }, { delay: wait });
+      // The turn of the card goes on in the big picture.
+      if (open) live?.follow(pic, small); else live?.home(pic);
+      const n = name.getBoundingClientRect(), label = name.cloneNode(true);
+      Object.assign(label.style, { left: `${n.left}px`, top: `${n.top + over.scrollTop}px`, width: `${n.width}px`, fontSize: getComputedStyle(name).fontSize });
+      over.append(label);
+      play(label, { opacity: [1, 0] }, { duration: 160, delay: open ? 0 : LONG });
+      all.done = () => label.remove();
+    } else {
+      play(pic, { opacity: [0, 1], transform: ["scale(.8)", "none"] }, open ? { duration: 420, delay: 200 } : { duration: 240 });
+      // The colour itself comes out of the line, which has none.
+      play(over, { opacity: [0, 1] }, { duration: 140, delay: open ? 0 : LONG + 20 });
+    }
   } else play(over, { opacity: [0, 1] }, { duration: 240 });
   const soon = open ? { delay: r ? LONG - 120 : 0, duration: 350, easing: "cubic-bezier(.2, .7, .3, 1)" } : { duration: 200 };
   if (r) {
@@ -112,7 +149,7 @@ async function morph(over, card, open) {
 const jump = (y) => scrollTo({ top: y, behavior: "instant" });
 async function show(next, open) {
   if (next === now) return;
-  const old = now, card = cardOf(open ? old.page : next.page, (open ? next : old).path);
+  const old = now, card = doorOf(open ? old.page : next.page, (open ? next : old).path);
   if (open) {
     next.page.classList.add("over");
     document.body.append(next.page);
@@ -135,6 +172,7 @@ async function show(next, open) {
   }
   now = next;
   document.title = next.title;
+  idle(wake);
   const at = open ? next.page.querySelector("h1") : card;
   if (at) { if (open) at.tabIndex = -1; at.focus({ preventScroll: true }); }
 }
@@ -145,10 +183,10 @@ const turn = (work) => {
   running = running.then(go, go);
 };
 
-const ours = (e) => { const a = e.target.closest?.("a.card"); return a?.origin === location.origin && !calm.matches ? a : undefined; };
+const ours = (e) => { const a = e.target.closest?.(DOORS); return a?.origin === location.origin && a.pathname !== location.pathname && !calm.matches ? a : undefined; };
 for (const on of ["pointerover", "pointerdown", "focusin"]) document.addEventListener(on, (e) => {
   const a = ours(e);
-  if (a) get(a.pathname).then((p) => p.page.querySelector(".stage .pic")?.load(), () => {});
+  if (a) get(a.pathname).catch(() => {});
 });
 document.addEventListener("click", (e) => {
   if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

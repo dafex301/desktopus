@@ -1,10 +1,8 @@
-//! The device pictures of the website, from the same 3D models as in the app: thirteen views from left to right in one row.
+//! The device pictures of the website, from the same 3D models as in the app. In the browser, ui/view3d draws them live over these.
 //! Usage: cargo run --release -p scene --example pictures -- <folder>, then `python site/pictures.py <folder>` makes them small.
 use kit::{Device, store::Memory};
-use scene::{Angle, Live, Shot, resolve};
+use scene::{Live, Shot, resolve};
 use serde_json::{Value, json};
-
-const VIEWS: usize = 13;
 
 fn main() {
     let out = std::path::PathBuf::from(std::env::args().nth(1).expect("a folder"));
@@ -25,22 +23,20 @@ fn main() {
         assert_eq!(look.exact, !model3d.is_empty(), "{name}");
         let live = Live::build(&look, &device).unwrap();
         let (w, h) = (if look.wide { 1000 } else { 640 }, 520);
-        let mut row = vec![0u8; w * VIEWS * h * 4];
+        let mut row = vec![0u8; w * h * 4];
         let (mut room, mut one) = (soft::Room::default(), vec![0u8; w * h * 4]);
-        for n in 0..VIEWS {
-            one.fill(0);
-            let home = live.home();
-            let angle = Angle { azimuth: home.azimuth + (n as f32 / (VIEWS - 1) as f32 - 0.5) * 1.1, ..home };
+        {
+            let angle = live.home();
             live.cut_out(&mut room, &Shot { w, h, rect: soft::Rect { x: 0.0, y: 0.0, w: w as f32, h: h as f32 - 24.0 }, angle, zoom: 1.0, pan: [0.0; 2] }, &mut one);
             for (y, line) in one.chunks(w * 4).enumerate() {
                 for (x, p) in line.as_chunks::<4>().0.iter().enumerate() {
                     let a = u32::from(p[3]);
                     let c = |v: u8| if a == 0 { 0 } else { (u32::from(v) * 255 / a).min(255) as u8 };
-                    row[((y * VIEWS + n) * w + x) * 4..][..4].copy_from_slice(&[c(p[2]), c(p[1]), c(p[0]), p[3]]);
+                    row[(y * w + x) * 4..][..4].copy_from_slice(&[c(p[2]), c(p[1]), c(p[0]), p[3]]);
                 }
             }
         }
-        let mut e = png::Encoder::new(std::fs::File::create(out.join(format!("{name}.png"))).unwrap(), (w * VIEWS) as u32, h as u32);
+        let mut e = png::Encoder::new(std::fs::File::create(out.join(format!("{name}.png"))).unwrap(), w as u32, h as u32);
         e.set_color(png::ColorType::Rgba);
         e.write_header().unwrap().write_image_data(&row).unwrap();
         println!("{name} {} {:?}", look.body, kit::theme::own_color(&look.body, &look.accents));

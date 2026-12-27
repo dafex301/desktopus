@@ -3,9 +3,11 @@
 //   node tools/site.mjs --docs    docs/tested-devices.md
 //   node tools/site.mjs --serve   the website on http://localhost:4173/desktopus/
 import fs from "node:fs";
+import crypto from "node:crypto";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { load } from "../ui/view3d/model.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8").replaceAll("\r\n", "\n");
@@ -93,13 +95,42 @@ const h = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;
 const list = (l, cls = "") => `<ul${cls && ` class="${cls}"`}>${l.map((t) => `<li>${h(t)}</li>`).join("")}</ul>`;
 const badge = (level) => `<span class="state ${level.replace(" ", "-")}" title="${h(LEVELS[level].long)}">${LEVELS[level].word}</span>`;
 
+// ---- the 3D models ----
+
+const hash = (...parts) => { const s = crypto.createHash("sha256"); for (const p of parts) s.update(p); return s.digest("hex").slice(0, 10); };
+/** What ui/view3d needs to know about each device, worked out here: name of the picture -> look. */
+const looks = await (async () => {
+  const model = (id) => JSON.parse(read(`ui/models/${id}.json`)), device = (id) => JSON.parse(read(`core/devices/${id}.json`));
+  const all = {
+    "wobkey-rainy-75": ["keyboard", { keys: device("wobkey-rainy-75").keyboard.keys.map((k) => ({ ...k, h: k.h ?? 1 })) }], "vortexseries-ignix-f7": ["mouse"], "8bitdo-ultimate-2": ["controller", { labels: "nintendo", buttons: 22 }],
+    "obsbot-meet-2": ["webcam"], "rode-nt-usb-mini": ["mic"], "focusrite-scarlett-solo-3": ["interface"], "aoc-24g4": ["monitor"], "aoc-u27g4xm": ["monitor"],
+    mouse: ["mouse", { body: "#EE8062" }], keyboard: ["keyboard", { body: "#6E94DB" }], controller: ["controller", { body: "#E99AB5", labels: "xbox" }],
+  };
+  const out = new Map();
+  for (const [name, [kind, about]] of Object.entries(all)) {
+    const exact = name !== kind, m = exact ? await load(name, model, kind) : null;
+    out.set(name, JSON.stringify({ key: name, kind, exact, model: m, choice: m ? Object.keys(m.finishes)[0] : "", body: "", ...about }));
+  }
+  return out;
+})();
+/** The code and data of the 3D view, in a folder whose name changes with them, so that no browser mixes old and new. */
+const three = (() => {
+  const files = new Map([["live.js", read("site/live.js")], ["vendor/three.js", read("ui/vendor/three.js")], ["vendor/three-LICENSE.txt", read("ui/vendor/three-LICENSE.txt")],
+    // Marks of makers are only for the screen of a connected monitor in the app.
+    ["brands.js", "export const MARKS = {};\n"]]);
+  for (const f of ["world", "generic", "legend", "shape", "parts", "mouse", "pad", "keyboard", "desk", "cache", "frame"]) files.set(`view3d/${f}.js`, read(`ui/view3d/${f}.js`));
+  for (const [name, text] of looks) files.set(`looks/${name}.json`, text);
+  return { at: `3d-${hash(...files.values())}/`, files };
+})();
+const STYLE = `style.css?${hash(read("site/style.css"))}`, SCRIPT = `site.js?${hash(read("site/site.js"))}`;
+
 // Each system has its mark on its button.
 const ICONS = JSON.parse(read("site/icons.json"));
 const os = (name) => `<svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
 function picture(d, first) {
   const alt = d.plain ? `A plain ${d.kind}, not this exact model` : `3D model of the ${full(d)}`;
-  return `<span class="pic${d.wide ? " wide" : ""}" data-turn="${P}pictures/${d.picture}-turn.webp"><img src="${P}pictures/${d.picture}.webp" width="${d.wide ? 1000 : 640}" height="520" alt="${h(alt)}"${first ? "" : ' loading="lazy"'}></span>`;
+  return `<span class="pic${d.wide ? " wide" : ""}" data-look="${d.picture}"><img src="${P}pictures/${d.picture}.webp" width="${d.wide ? 1000 : 640}" height="520" alt="${h(alt)}"${first ? "" : ' loading="lazy"'}></span>`;
 }
 const card = (d, i = 9) => `<a class="card${d.wide || d.broad ? " wide" : ""}" style="${tint(d.color)}" href="${P}devices/${d.id}/">${picture(d, i < 4)}<b>${h(d.maker)} ${h(d.name)}</b><span class="sub">${LEVELS[d.level].word}</span></a>`;
 
@@ -123,8 +154,8 @@ function page({ at, title, about, body, crumbs = [], more, color }) {
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${P}desktopus.svg" type="image/svg+xml">
 <link rel="preload" href="${P}fonts/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${P}style.css">
-<script src="${P}site.js" defer></script>
+<link rel="stylesheet" href="${P}${STYLE}">
+<script src="${P}${SCRIPT}" data-live="${P}${three.at}live.js" defer></script>
 ${ld.map((l) => `<script type="application/ld+json">${JSON.stringify(l).replaceAll("<", "\\u003c")}</script>\n`).join("")}<div class="page"${color ? ` style="${tint(color)}"` : ""}>
 <header>
 <a class="logo" href="${P}"><img src="${P}desktopus.svg" width="34" height="34" alt="">Desktopus</a>
@@ -185,9 +216,8 @@ function home({ own, waiting, many }) {
 </ul>
 </section>
 <section class="split">
-<div><h2>Made with AI, and open about it</h2></div>
-<div><p class="lead">Desktopus is a side project, and most of its code is written with AI assistants. By hand or with AI makes no difference to us, as long as it works and is safe for your device. "Tested" here always means that a person saw it work on a real one.</p>
-<p class="lead more">Want to help? Pull requests made with AI are just as welcome.</p>
+<div><h2>Every contribution is welcome</h2></div>
+<div><p class="lead">Written by hand or with AI, both are fine. As long as it is tested and safe for the device, feel free to contribute. Desktopus itself is a side project that is made with the help of AI.</p>
 <p class="do"><a class="big soft" href="${REPO}/blob/main/CONTRIBUTING.md">How to contribute</a></p></div>
 </section>
 <section class="split">
@@ -207,7 +237,7 @@ function device(d, all) {
     title: `${name} software, free and open source | Desktopus`,
     about: `${tested ? `Tested: ${d.works.join(", ")}.` : `${LEVELS[d.level].long}.`} Desktopus sets up the ${name} without the maker's app.`,
     body: `<article class="device">
-<div class="stage">${picture(d, true)}</div>
+<div class="stage">${picture(d, true)}<span class="hint">Drag to turn</span></div>
 <div class="facts"><h1>${h(name)}</h1><p>${badge(d.level)}</p><p class="lead">${h(d.about)}</p><p class="do"><a class="big" href="${P}#download">Download Desktopus</a></p></div>
 </article>
 <section class="cols">
@@ -230,9 +260,7 @@ function devices(all) {
     at: "devices/", crumbs: [["Desktopus", ""], ["Devices", "devices/"]],
     title: `Supported mice, keyboards, controllers and monitors | Desktopus`,
     about: `All ${count} devices that Desktopus knows, with what was tested on a real one and what was not. Search by name, brand or USB id.`,
-    body: `<section class="top"><h1>Devices</h1><p class="lead">${own.length} devices were tried with Desktopus on a real desk. Many more come from the drivers of the PeriHub project, and wait for someone who owns them.</p></section>
-<section class="grid small">${own.map((d) => card({ ...d, wide: false })).join("")}</section>
-<section><h2>All ${count} devices</h2>
+    body: `<section class="top"><h1>${count} devices</h1><p class="lead">The first ${own.length} were tried with Desktopus on a real desk. Many more come from the drivers of the PeriHub project, and wait for someone who owns them.</p>
 <form class="find" role="search" id="search"><label for="q">Name, brand or USB id</label><input id="q" name="q" type="search" placeholder="G502, DeathAdder, 046d:c08b" autocomplete="off"><span id="found" role="status"></span></form>
 ${table([...own, ...waiting, ...many])}
 <p id="none" hidden>Desktopus does not know this one yet. Any monitor with DDC/CI and any keyboard with a VIA file can still work. <a href="${REPO}/issues/new/choose">Ask for a device</a> or <a href="${REPO}/blob/main/docs/adding-a-device.md">add it yourself</a>.</p></section>
@@ -250,7 +278,7 @@ function brand(b, all) {
     title: `${b.name} ${[...kinds.keys()].join(" and ")} software, open source | Desktopus`,
     about: `${words} from ${b.name} that Desktopus knows, with USB ids and an honest state for each.`,
     body: `<article class="device">
-<div class="stage">${picture({ picture: main, wide: main === "keyboard", plain: true, kind: main }, true)}</div>
+<div class="stage">${picture({ picture: main, wide: main === "keyboard", plain: true, kind: main }, true)}<span class="hint">Drag to turn</span></div>
 <div class="facts"><h1>${h(b.name)} devices</h1><p class="lead">Desktopus knows ${words} from ${h(b.name)}. It can change settings on ${n((m) => m.changes)} of them on Windows. ${good.length ? `PeriHub tested ${good.length} of its drivers on a real device: ${h(good.map((m) => m.name.replace(b.name + " ", "")).join(", "))}.` : "None of them was tested on a real device yet."}</p><p class="do"><a class="big" href="${P}#download">Download Desktopus</a></p></div>
 </article>
 <section><p>The drivers come from <a href="https://github.com/hex-dump/perihub">PeriHub</a>, an open source project. Nobody has tried them in Desktopus yet, so it saves a backup and asks before the first change. Own one? <a href="${REPO}/issues/new/choose">Tell us how it goes</a>.</p>
@@ -271,6 +299,7 @@ export function site(all = data()) {
   for (const f of ["style.css", "site.js"]) copy(`site/${f}`, f);
   for (const f of fs.readdirSync(path.join(root, "site/pictures"))) copy(`site/pictures/${f}`, `pictures/${f}`);
   for (const f of fs.readdirSync(path.join(root, "ui/assets/fonts"))) copy(`ui/assets/fonts/${f}`, `fonts/${f}`);
+  for (const [f, text] of three.files) out.set(three.at + f, text);
   copy("ui/assets/desktopus.svg", "desktopus.svg");
   return out;
 }

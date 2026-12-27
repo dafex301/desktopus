@@ -3,7 +3,7 @@ name: site
 on:
   push:
     branches: [main]
-    paths: [site/**, tools/site.mjs, core/devices/**, docs/devices.md, ui/assets/**, Cargo.toml, .github/workflows/site.yml]
+    paths: [site/**, tools/site.mjs, core/devices/**, docs/devices.md, ui/assets/**, ui/view3d/**, ui/models/**, ui/vendor/**, .github/workflows/site.yml]
   workflow_dispatch:
 permissions:
   contents: read
