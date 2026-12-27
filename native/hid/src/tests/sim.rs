@@ -1,4 +1,5 @@
 //! Simulated devices, cut down from core/tests/simulated.rs and core/tests/perihub.rs. Nothing here opens a real one.
+#[cfg(any(windows, target_os = "linux"))]
 use desktopus_core::families::perihub::Hid;
 use desktopus_core::hid::{Bus, Channel, Interface};
 use desktopus_core::{Result, engine::Engine, store::Store};
@@ -38,6 +39,7 @@ struct Chan(Arc<Mutex<Sim>>, u16);
 impl Bus for Fake {
     fn list(&self) -> Result<Vec<Interface>> { Ok(self.1.clone()) }
     fn open(&self, i: &Interface) -> Result<Box<dyn Channel>> { Ok(Box::new(Chan(self.0.clone(), i.usage_page))) }
+    #[cfg(any(windows, target_os = "linux"))]
     fn open_perihub(&self, _: &Interface) -> Result<Box<dyn Hid>> { Ok(Box::new(Node(self.0.clone()))) }
 }
 impl Channel for Chan {
@@ -113,7 +115,9 @@ impl Channel for Chan {
     }
 }
 
+#[cfg(any(windows, target_os = "linux"))]
 struct Node(Arc<Mutex<Sim>>);
+#[cfg(any(windows, target_os = "linux"))]
 impl Hid for Node {
     fn write(&self, _: &[u8]) -> perihub_core::Result<usize> { panic!("nothing may be written") }
     fn read_timeout(&self, _: &mut [u8], _: i32) -> perihub_core::Result<usize> { Ok(0) }
@@ -189,6 +193,7 @@ pub fn plain_pad() -> (Arc<Services>, Arc<Mutex<Sim>>) {
     services(Sim { descriptor, ..Default::default() }, vec![iface(0x0079, 0x0006, 1, 4)])
 }
 /// A DeathAdder Chroma, which PeriHub's drivers know.
+#[cfg(any(windows, target_os = "linux"))]
 pub fn razer() -> (Arc<Services>, Arc<Mutex<Sim>>) { services(Sim { razer: (1800, 1, [255, 128], vec![]), ..Default::default() }, vec![iface(0x1532, 0x0043, 1, 2)]) }
 /// No devices at all.
 pub fn nothing() -> Arc<Services> { services(Sim::default(), vec![]).0 }

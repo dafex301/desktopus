@@ -304,6 +304,8 @@ fn live_input_shows_on_the_model_and_ends_with_the_page() {
     pause(200);
     assert_eq!(w.sim.lock().unwrap().moves.len(), 1, "nobody listens any more");
 }
+// PeriHub's drivers are not in the app on macOS.
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn a_perihub_mouse_is_changed_through_its_settings() {
     let mut w = World::new(sim::razer());

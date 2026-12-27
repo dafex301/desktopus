@@ -13,7 +13,9 @@ pub struct Only { _lock: Option<File> }
 /// None when the program already runs: it has shown its window, so end at once. `show` is called on a thread.
 /// Call it before anything touches a device.
 pub fn first(show: impl Fn() + Send + 'static) -> Option<Only> {
-    claim(&dirs::data_local_dir().unwrap_or_else(std::env::temp_dir).join("dev.desktopus.app"), show)
+    // Somebody who tries things out with a separate data folder may do so beside their own Desktopus.
+    let dir = desktopus_core::store::Store::elsewhere().unwrap_or_else(|| dirs::data_local_dir().unwrap_or_else(std::env::temp_dir).join("dev.desktopus.app"));
+    claim(&dir, show)
 }
 
 fn address(dir: &Path) -> std::io::Result<Name<'static>> {
