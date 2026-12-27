@@ -5,14 +5,14 @@ that only reading was. Nothing gets into this list because it should work.
 
 | Device | Kind | State | Seen working | Not tried yet | Tested with |
 |---|---|---|---|---|---|
-| WOBKEY Rainy 75 | keyboard | Works | Read all four layers of keys<br>Change any key<br>Brightness, effect, speed and colour of the lighting<br>Store a macro and put the old ones back | Playing a stored macro<br>Changing settings over the USB cable | 2.4 GHz receiver, Windows 11 |
-| VortexSeries Ignix F7 | mouse | Works | Read all settings and the battery<br>DPI values of each stage<br>Colours of the DPI stages<br>Polling rate<br>What each button does<br>Sleep time | Click delay | 2.4 GHz receiver, Windows 11 |
-| 8BitDo Ultimate 2 Bluetooth | controller | Works | Read the profiles in the controller<br>Button mapping, including the four extra buttons<br>Stick range<br>Light modes<br>Live view of buttons and sticks | Trigger range<br>Vibration<br>Swap and invert options<br>Motion control | USB cable, Windows 11 |
-| AOC U27G4XM | monitor | Reading works | Read brightness, contrast, colour and input | Changing brightness, contrast, colour and input<br>Turning HDR on and off | DisplayPort, Windows 11 |
-| AOC 24G4 | monitor | Reading works | Read brightness, contrast, colour and input | Changing brightness, contrast, colour and input<br>Turning HDR on and off | Video cable, Windows 11 |
-| OBSBOT Meet 2 | camera | Reading works | Read exposure, focus and white balance | Changing the camera's settings<br>Colour looks through a real OBS Studio | USB cable, Windows 11 |
-| RØDE NT-USB Mini | microphone | Reading works | Read level and mute | Changing level and mute<br>Effects through a real OBS Studio | USB cable, Windows 11 |
-| Focusrite Scarlett Solo 3rd Gen | audio interface | Recognised | Recognised and shown | Volume<br>Equalizer | USB cable, Windows 11 |
+| [WOBKEY Rainy 75](https://dafex301.github.io/desktopus/devices/wobkey-rainy-75/) | keyboard | Works | Read all four layers of keys<br>Change any key<br>Brightness, effect, speed and colour of the lighting<br>Store a macro and put the old ones back | Playing a stored macro<br>Changing settings over the USB cable | 2.4 GHz receiver, Windows 11 |
+| [VortexSeries Ignix F7](https://dafex301.github.io/desktopus/devices/vortexseries-ignix-f7/) | mouse | Works | Read all settings and the battery<br>DPI values of each stage<br>Colours of the DPI stages<br>Polling rate<br>What each button does<br>Sleep time | Click delay | 2.4 GHz receiver, Windows 11 |
+| [8BitDo Ultimate 2 Bluetooth](https://dafex301.github.io/desktopus/devices/8bitdo-ultimate-2-bluetooth/) | controller | Works | Read the profiles in the controller<br>Button mapping, including the four extra buttons<br>Stick range<br>Light modes<br>Live view of buttons and sticks | Trigger range<br>Vibration<br>Swap and invert options<br>Motion control | USB cable, Windows 11 |
+| [AOC U27G4XM](https://dafex301.github.io/desktopus/devices/aoc-u27g4xm/) | monitor | Reading works | Read brightness, contrast, colour and input | Changing brightness, contrast, colour and input<br>Turning HDR on and off | DisplayPort, Windows 11 |
+| [AOC 24G4](https://dafex301.github.io/desktopus/devices/aoc-24g4/) | monitor | Reading works | Read brightness, contrast, colour and input | Changing brightness, contrast, colour and input<br>Turning HDR on and off | Video cable, Windows 11 |
+| [OBSBOT Meet 2](https://dafex301.github.io/desktopus/devices/obsbot-meet-2/) | camera | Reading works | Read exposure, focus and white balance | Changing the camera's settings<br>Colour looks through a real OBS Studio | USB cable, Windows 11 |
+| [RØDE NT-USB Mini](https://dafex301.github.io/desktopus/devices/rode-nt-usb-mini/) | microphone | Reading works | Read level and mute | Changing level and mute<br>Effects through a real OBS Studio | USB cable, Windows 11 |
+| [Focusrite Scarlett Solo 3rd Gen](https://dafex301.github.io/desktopus/devices/focusrite-scarlett-solo-3/) | audio interface | Recognised | Recognised and shown | Volume<br>Equalizer | USB cable, Windows 11 |
 
 ## Tested by PeriHub
 

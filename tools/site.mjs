@@ -61,7 +61,7 @@ export function data() {
 const full = (d) => (d.maker ? `${d.maker} ${d.name}` : d.name);
 
 export function docs({ own, waiting, many } = data()) {
-  const row = (d) => `| ${full(d)} | ${d.kind} | ${LEVELS[d.level].word} | ${d.works.join("<br>") || "-"} | ${d.waits.join("<br>")} | ${d.connection}, ${d.system} |\n`;
+  const row = (d) => `| [${full(d)}](${HOST}${P}devices/${d.id}/) | ${d.kind} | ${LEVELS[d.level].word} | ${d.works.join("<br>") || "-"} | ${d.waits.join("<br>")} | ${d.connection}, ${d.system} |\n`;
   return `# Tested devices
 
 Devices that a person has used with Desktopus on a real desk. "Works" means that changing its settings was tested, "Reading works"

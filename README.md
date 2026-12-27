@@ -1,6 +1,7 @@
 <p align="center"><img src="ui/assets/desktopus.svg" width="112" alt=""></p>
 <h1 align="center">Desktopus</h1>
 <p align="center">One small app for everything on your desk, instead of one heavy app per brand.</p>
+<p align="center"><a href="https://dafex301.github.io/desktopus/">Website</a> · <a href="https://dafex301.github.io/desktopus/devices/">Find your device</a> · <a href="https://github.com/dafex301/desktopus/releases/latest">Download</a></p>
 
 ![The device page: a card with a 3D model for each keyboard, mouse, microphone, camera, sound card and monitor](docs/images/devices.webp)
 
