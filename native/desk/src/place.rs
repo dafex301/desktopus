@@ -74,11 +74,13 @@ pub fn screen(icon: Area) -> Option<Screen> {
     }
 }
 
+/// Only Windows is asked. Others use the place of the icon alone.
+#[cfg(not(windows))]
+pub fn screen(_: Area) -> Option<Screen> { None }
+
 /// A new window is born on the main screen, so its first place is counted in that screen's points.
 pub fn first_scale() -> f64 {
-    #[cfg(windows)]
-    if let Some(s) = screen([0.0; 4]) { return s.scale; }
-    1.0
+    screen([0.0; 4]).map_or(1.0, |s| s.scale)
 }
 
 /// What a click on the icon means: the press already takes the focus from an open panel and so closes it, and the
