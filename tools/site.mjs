@@ -55,7 +55,7 @@ export function data() {
   });
   if (many.length < 400 || many.some((m) => !LEVELS[m.level] || !LEVELS[m.linux])) throw new Error("docs/devices.md has another form now");
   const brands = [...Map.groupBy(many, (m) => m.brand)].filter(([, l]) => l.length >= 3).map(([name, list]) => ({ name, list, slug: name.toLowerCase().replaceAll(" ", "-") })).sort((a, b) => b.list.length - a.list.length);
-  return { own, waiting, many, brands, version: read("Cargo.toml").match(/^version = "(.+)"/m)[1] };
+  return { own, waiting, many, brands };
 }
 
 const full = (d) => (d.maker ? `${d.maker} ${d.name}` : d.name);
@@ -93,13 +93,17 @@ const h = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;
 const list = (l, cls = "") => `<ul${cls && ` class="${cls}"`}>${l.map((t) => `<li>${h(t)}</li>`).join("")}</ul>`;
 const badge = (level) => `<span class="state ${level.replace(" ", "-")}" title="${h(LEVELS[level].long)}">${LEVELS[level].word}</span>`;
 
+// Each system has its mark on its button.
+const ICONS = JSON.parse(read("site/icons.json"));
+const os = (name) => `<svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+
 function picture(d, first) {
   const alt = d.plain ? `A plain ${d.kind}, not this exact model` : `3D model of the ${full(d)}`;
   return `<span class="pic${d.wide ? " wide" : ""}" data-turn="${P}pictures/${d.picture}-turn.webp"><img src="${P}pictures/${d.picture}.webp" width="${d.wide ? 1000 : 640}" height="520" alt="${h(alt)}"${first ? "" : ' loading="lazy"'}></span>`;
 }
 const card = (d, i = 9) => `<a class="card${d.wide || d.broad ? " wide" : ""}" style="${tint(d.color)}" href="${P}devices/${d.id}/">${picture(d, i < 4)}<b>${h(d.maker)} ${h(d.name)}</b><span class="sub">${LEVELS[d.level].word}</span></a>`;
 
-function page({ at, title, about, body, crumbs = [], more, version }) {
+function page({ at, title, about, body, crumbs = [], more, color }) {
   const url = HOST + P + at;
   const ld = [more, crumbs.length && { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: crumbs.map(([name, to], i) => ({ "@type": "ListItem", position: i + 1, name, item: HOST + P + to })) }].filter(Boolean);
   return `<!doctype html>
@@ -121,7 +125,8 @@ function page({ at, title, about, body, crumbs = [], more, version }) {
 <link rel="preload" href="${P}fonts/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${P}style.css">
 <script src="${P}site.js" defer></script>
-${ld.map((l) => `<script type="application/ld+json">${JSON.stringify(l).replaceAll("<", "\\u003c")}</script>\n`).join("")}<header>
+${ld.map((l) => `<script type="application/ld+json">${JSON.stringify(l).replaceAll("<", "\\u003c")}</script>\n`).join("")}<div class="page"${color ? ` style="${tint(color)}"` : ""}>
+<header>
 <a class="logo" href="${P}"><img src="${P}desktopus.svg" width="34" height="34" alt="">Desktopus</a>
 <nav><a href="${P}devices/">Devices</a><a href="${REPO}">GitHub</a><a class="get" href="${P}#download">Download</a></nav>
 </header>
@@ -129,9 +134,10 @@ ${ld.map((l) => `<script type="application/ld+json">${JSON.stringify(l).replaceA
 ${crumbs.length > 1 ? `<nav class="crumbs" aria-label="You are here">${crumbs.map(([name, to], i) => (i < crumbs.length - 1 ? `<a href="${P}${to}">${h(name)}</a>` : `<span>${h(name)}</span>`)).join("")}</nav>\n` : ""}${body}
 </main>
 <footer>
-<p>Desktopus ${version} is free and open source under the MIT licence. It is not affiliated with any device maker. Product names belong to their owners.</p>
+<p>Desktopus is free and open source under the MIT licence. It is not affiliated with any device maker. Product names belong to their owners.</p>
 <nav><a href="${P}devices/">All devices</a><a href="${REPO}/blob/main/docs/adding-a-device.md">Add a device</a><a href="${REPO}/blob/main/CHANGELOG.md">What is new</a><a href="${REPO}/blob/main/SECURITY.md">Security</a></nav>
 </footer>
+</div>
 </html>
 `;
 }
@@ -143,16 +149,16 @@ const KINDS = [
   ["Sound", "An equalizer with presets and a blind comparison, through Equalizer APO"],
 ];
 
-function home({ own, waiting, many, version }) {
+function home({ own, waiting, many }) {
   const all = own.length + waiting.length + many.length;
   return page({
-    at: "", version, title: "Desktopus: one open source app for your mouse, keyboard, controller and monitor",
+    at: "", title: "Desktopus: one open source app for your mouse, keyboard, controller and monitor",
     about: "Set up your mouse, keyboard, controller, monitors, camera and microphone in one small free app, instead of one heavy vendor app per brand. For Windows, Mac and Linux.",
-    more: { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Desktopus", applicationCategory: "UtilitiesApplication", operatingSystem: "Windows 10, Windows 11, macOS 13, Linux", softwareVersion: version, license: "https://opensource.org/license/mit", url: HOST + P, downloadUrl: `${REPO}/releases/latest`, offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } },
+    more: { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Desktopus", applicationCategory: "UtilitiesApplication", operatingSystem: "Windows 10, Windows 11, macOS 13, Linux", license: "https://opensource.org/license/mit", url: HOST + P, downloadUrl: `${REPO}/releases/latest`, offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } },
     body: `<section class="hero">
 <h1>One small app for everything on your desk</h1>
 <div><p>Set up your mouse, keyboard, controller, monitors, camera and microphone in one place, instead of one heavy app per brand. Free and open source.</p>
-<p class="do"><a class="big" href="${GET}Desktopus-Setup.exe">Download for Windows</a><a class="big soft" href="#download">Mac and Linux</a></p></div>
+<p class="do"><a class="big" href="${GET}Desktopus-Setup.exe">${os("windows")}Download for Windows</a><a class="big soft" href="#download">${os("apple")}${os("linux")}Mac and Linux</a></p></div>
 </section>
 <section class="grid" aria-label="Tested devices">${own.map((d, i) => card({ ...d, broad: i === own.length - 1 }, i)).join("")}<a class="card wide plus" href="${REPO}/blob/main/docs/adding-a-device.md"><i></i><b>Add yours</b><span class="sub">One data file, no code</span></a></section>
 <section>
@@ -170,12 +176,12 @@ function home({ own, waiting, many, version }) {
 <div><h2>Careful</h2><p>It saves a backup before the first change, reads every change back and never touches firmware.</p></div>
 </section>
 <section class="split" id="download">
-<div><h2>Download Desktopus ${version}</h2>
+<div><h2>Download Desktopus</h2>
 <p class="lead">Tested on Windows. The Mac and Linux versions pass their automatic tests and need people to try them with real devices.</p></div>
 <ul class="downloads">
-<li><a class="big" href="${GET}Desktopus-Setup.exe">Windows 10 and 11</a><span>Installer, no administrator rights. Or take the <a href="${GET}Desktopus.exe">single file</a>. Windows may warn about an unknown publisher, because the file is not signed yet.</span></li>
-<li><a class="big soft" href="${GET}Desktopus.dmg">Mac</a><span>macOS 13 or newer, Apple and Intel. The first time, allow it under System Settings > Privacy & Security.</span></li>
-<li><a class="big soft" href="${GET}Desktopus.deb">Ubuntu and Debian</a><a class="big soft" href="${GET}Desktopus.rpm">Fedora</a><span>Both set the permissions for the devices.</span></li>
+<li><a class="big" href="${GET}Desktopus-Setup.exe">${os("windows")}Windows 10 and 11</a><span>Installer, no administrator rights. Or take the <a href="${GET}Desktopus.exe">single file</a>. Windows may warn about an unknown publisher, because the file is not signed yet.</span></li>
+<li><a class="big soft" href="${GET}Desktopus.dmg">${os("apple")}Mac</a><span>macOS 13 or newer, Apple and Intel. The first time, allow it under System Settings > Privacy & Security.</span></li>
+<li><a class="big soft" href="${GET}Desktopus.deb">${os("ubuntu")}Ubuntu</a><a class="big soft" href="${GET}Desktopus.deb">${os("debian")}Debian</a><a class="big soft" href="${GET}Desktopus.rpm">${os("fedora")}Fedora</a><span>They set the permissions for the devices. Ubuntu and Debian use the same file.</span></li>
 </ul>
 </section>
 <section class="split">
@@ -191,10 +197,10 @@ function device(d, all) {
   const others = [...all.own.filter((o) => o !== d && o.kind === d.kind), ...all.own.filter((o) => o !== d && o.kind !== d.kind)].slice(0, 4);
   const rows = [["State", LEVELS[d.level].long], ["Kind", d.kind[0].toUpperCase() + d.kind.slice(1)], ["Connection", d.connection], ["Tested with", d.system], ["USB ids", d.ids.join(", ")]].filter((r) => r[1]);
   return page({
-    at: `devices/${d.id}/`, version: all.version, crumbs: [["Desktopus", ""], ["Devices", "devices/"], [name, `devices/${d.id}/`]],
+    at: `devices/${d.id}/`, color: d.color, crumbs: [["Desktopus", ""], ["Devices", "devices/"], [name, `devices/${d.id}/`]],
     title: `${name} software, free and open source | Desktopus`,
     about: `${tested ? `Tested: ${d.works.join(", ")}.` : `${LEVELS[d.level].long}.`} Desktopus sets up the ${name} without the maker's app.`,
-    body: `<article class="device" style="${tint(d.color)}">
+    body: `<article class="device">
 <div class="stage">${picture(d, true)}</div>
 <div class="facts"><h1>${h(name)}</h1><p>${badge(d.level)}</p><p class="lead">${h(d.about)}</p><p class="do"><a class="big" href="${P}#download">Download Desktopus</a></p></div>
 </article>
@@ -213,9 +219,9 @@ const table = (rows) => `<table class="all"><thead><tr><th>Device</th><th>Kind</
 const meaning = `<dl class="meaning">${["works", "reads", "perihub", "live", "experimental", "read only", "closed"].map((l) => `<div><dt>${badge(l)}</dt><dd>${LEVELS[l].long}.</dd></div>`).join("")}</dl>`;
 
 function devices(all) {
-  const { own, waiting, many, brands, version } = all, count = own.length + waiting.length + many.length;
+  const { own, waiting, many, brands } = all, count = own.length + waiting.length + many.length;
   return page({
-    at: "devices/", version, crumbs: [["Desktopus", ""], ["Devices", "devices/"]],
+    at: "devices/", crumbs: [["Desktopus", ""], ["Devices", "devices/"]],
     title: `Supported mice, keyboards, controllers and monitors | Desktopus`,
     about: `All ${count} devices that Desktopus knows, with what was tested on a real one and what was not. Search by name, brand or USB id.`,
     body: `<section class="top"><h1>Devices</h1><p class="lead">${own.length} devices were tried with Desktopus on a real desk. Many more come from the drivers of the PeriHub project, and wait for someone who owns them.</p></section>
@@ -234,10 +240,10 @@ function brand(b, all) {
   const words = [...kinds].map(([k, l]) => `${l.length} ${k === "mouse" ? (l.length > 1 ? "mice" : "mouse") : k + (l.length > 1 ? "s" : "")}`).join(" and ");
   const good = b.list.filter((m) => m.level === "perihub"), color = { mouse: "#EE8062", keyboard: "#6E94DB" }, main = (kinds.get("mouse")?.length ?? 0) >= (kinds.get("keyboard")?.length ?? 0) ? "mouse" : "keyboard";
   return page({
-    at: `devices/${b.slug}/`, version: all.version, crumbs: [["Desktopus", ""], ["Devices", "devices/"], [b.name, `devices/${b.slug}/`]],
+    at: `devices/${b.slug}/`, color: color[main], crumbs: [["Desktopus", ""], ["Devices", "devices/"], [b.name, `devices/${b.slug}/`]],
     title: `${b.name} ${[...kinds.keys()].join(" and ")} software, open source | Desktopus`,
     about: `${words} from ${b.name} that Desktopus knows, with USB ids and an honest state for each.`,
-    body: `<article class="device" style="${tint(color[main])}">
+    body: `<article class="device">
 <div class="stage">${picture({ picture: main, wide: main === "keyboard", plain: true, kind: main }, true)}</div>
 <div class="facts"><h1>${h(b.name)} devices</h1><p class="lead">Desktopus knows ${words} from ${h(b.name)}. It can change settings on ${n((m) => m.changes)} of them on Windows. ${good.length ? `PeriHub tested ${good.length} of its drivers on a real device: ${h(good.map((m) => m.name.replace(b.name + " ", "")).join(", "))}.` : "None of them was tested on a real device yet."}</p><p class="do"><a class="big" href="${P}#download">Download Desktopus</a></p></div>
 </article>
@@ -254,7 +260,7 @@ export function site(all = data()) {
   for (const b of all.brands) out.set(`devices/${b.slug}/index.html`, brand(b, all));
   const urls = [...out.keys()].map((f) => HOST + P + f.replace("index.html", ""));
   out.set("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${u}</loc></url>\n`).join("")}</urlset>\n`);
-  out.set("404.html", page({ at: "404.html", version: all.version, title: "Not found | Desktopus", about: "This page does not exist.", body: `<section class="top"><h1>This page does not exist</h1><p class="lead">Maybe the <a href="${P}devices/">list of devices</a> has what you were looking for.</p></section>` }).replace('<link rel="canonical"', '<meta name="robots" content="noindex">\n<link rel="canonical"'));
+  out.set("404.html", page({ at: "404.html", title: "Not found | Desktopus", about: "This page does not exist.", body: `<section class="top"><h1>This page does not exist</h1><p class="lead">Maybe the <a href="${P}devices/">list of devices</a> has what you were looking for.</p></section>` }).replace('<link rel="canonical"', '<meta name="robots" content="noindex">\n<link rel="canonical"'));
   const copy = (from, to) => out.set(to, fs.readFileSync(path.join(root, from)));
   for (const f of ["style.css", "site.js"]) copy(`site/${f}`, f);
   for (const f of fs.readdirSync(path.join(root, "site/pictures"))) copy(`site/pictures/${f}`, `pictures/${f}`);

@@ -87,6 +87,11 @@
   [MonitorControl](https://github.com/MonitorControl/MonitorControl) (MIT), for what they learned about waiting times, retries,
   unreliable setting lists and HDR. No code was copied.
 
+**Website**
+
+- The marks of Apple, Linux, Ubuntu, Debian and Fedora in `site/icons.json` come from [Simple Icons](https://github.com/simple-icons/simple-icons)
+  (CC0). They are trademarks of their owners, and only show which download is for which system.
+
 ## Licence of the code tables and test data named above
 
 The same MIT licence covers them all.

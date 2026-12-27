@@ -24,6 +24,7 @@ main > .hero + .grid, main > .top + .grid { margin-top: clamp(28px, 3vw, 44px); 
 .hero p, .lead { font-size: 19px; color: var(--soft); max-width: 60ch; text-wrap: pretty; }
 .do { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .big { display: inline-flex; align-items: center; min-height: 50px; padding: 0 24px; border: 0; border-radius: 25px; background: var(--sea); color: var(--on-sea); font: inherit; font-size: 17px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.os { width: 21px; height: 21px; margin-right: 10px; fill: currentcolor; flex: none; }
 .big.soft { background: var(--panel); color: var(--ink); }
 .big:hover { filter: brightness(1.07); }
 
@@ -68,11 +69,17 @@ dt { font-weight: 600; }
 .crumbs a { text-decoration: none; }
 .crumbs a:hover { text-decoration: underline; }
 .crumbs a::after { content: "/"; display: inline-block; margin: 0 9px; opacity: .5; }
-.device { display: grid; grid-template-columns: 1.2fr 1fr; align-items: center; border-radius: 28px; background: var(--tint); overflow: hidden; }
+/* The colour of the device covers the whole first screen, with the header on it. */
+.device { position: relative; display: grid; grid-template-columns: 1.2fr 1fr; align-items: center; min-height: calc(100svh - 120px); }
+.device::before { content: ""; position: absolute; z-index: -1; inset: -400px auto 0 calc(50% - 50vw); width: 100vw; background: var(--tint); }
+/* A page that opens out of its card, or goes back into it: site.js */
+.over { position: fixed; z-index: 9; inset: 0; overflow: hidden; background: var(--tint, var(--page)); will-change: clip-path; }
+.over .pic { will-change: transform; }
+.over > b { position: absolute; font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; }
 .stage { display: grid; place-items: center; align-self: stretch; padding: 30px 0 10px 20px; }
 .stage .pic, .stage .pic.wide { position: relative; bottom: 0; margin: 0; width: 100%; max-width: 640px; }
 .stage .pic.wide { max-width: 860px; }
-.facts { padding: clamp(24px, 3.4vw, 52px); }
+.facts { padding: clamp(24px, 3.4vw, 52px) 0 clamp(24px, 3.4vw, 52px) clamp(24px, 3.4vw, 52px); }
 .facts h1 { font-size: clamp(34px, 3.8vw, 54px); margin-bottom: 16px; }
 .facts .lead { margin-top: 16px; }
 .state { display: inline-block; padding: 3px 12px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 9%, transparent); font-size: 14px; font-weight: 600; white-space: nowrap; }
@@ -106,7 +113,8 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 22px; }
 @media (max-width: 860px) {
   .hero, .split, .device, .why { grid-template-columns: 1fr; }
   .stage { padding: 20px 10px 0; }
-  .facts { padding-top: 8px; }
+  .device { align-content: start; }
+  .facts { padding: 8px 0 36px; }
 }
 @media (max-width: 640px) {
   .grid { grid-template-columns: 1fr 1fr; gap: 12px; }
