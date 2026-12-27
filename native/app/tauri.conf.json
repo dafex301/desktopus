@@ -41,7 +41,16 @@
     "linux": {
       "deb": {
         "depends": [
-          "libudev1"
+          "libudev1",
+          "libxkbcommon0",
+          "libxkbcommon-x11-0",
+          "libx11-6",
+          "libx11-xcb1",
+          "libxcb1",
+          "libxcursor1",
+          "libxi6",
+          "libxrandr2",
+          "libwayland-client0"
         ],
         "files": {
           "/usr/lib/udev/rules.d/70-desktopus.rules": "../../packaging/70-desktopus.rules",
@@ -58,7 +67,18 @@
           "/usr/lib/udev/rules.d/71-desktopus-monitors.rules": "../../packaging/71-desktopus-monitors.rules",
           "/usr/lib/modules-load.d/desktopus.conf": "../../packaging/linux/i2c-dev.conf"
         },
-        "postInstallScript": "../../packaging/linux/after-install.sh"
+        "postInstallScript": "../../packaging/linux/after-install.sh",
+        "depends": [
+          "libxkbcommon",
+          "libxkbcommon-x11",
+          "libX11",
+          "libX11-xcb",
+          "libxcb",
+          "libXcursor",
+          "libXi",
+          "libXrandr",
+          "libwayland-client"
+        ]
       }
     }
   }
