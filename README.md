@@ -116,6 +116,16 @@ There is no server behind Desktopus. This repository is the database: device fil
 in [`ui/models`](ui/models), protocols in [`core/src/families`](core/src/families). What comes with the app arrives as a pull
 request that people can read.
 
+## Made with AI
+
+Desktopus is a side project, and most of its code is written with AI assistants. We would rather say so than leave you guessing.
+
+It makes no difference to us whether code comes from a person, an AI or both. What counts is that it works, that it is safe for the
+device, and that we are honest about what was tried. So "tested" here always means that a person saw it work on a real device, and
+every change goes through the same automatic tests on Windows, macOS and Linux.
+
+The same goes for your contribution. Pull requests made with AI are as welcome as those written by hand.
+
 ## Planned
 
 **Make it yours, then share it.** Lighting, layouts, macros and sounds as one file, offered to everyone with the same device, and checked

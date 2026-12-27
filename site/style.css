@@ -22,6 +22,7 @@ main > .hero, main > .top { margin-top: clamp(20px, 3.4vw, 48px); }
 main > .hero + .grid, main > .top + .grid { margin-top: clamp(28px, 3vw, 44px); }
 .hero { display: grid; grid-template-columns: 1.25fr 1fr; align-items: end; gap: 24px 6vw; }
 .hero p, .lead { font-size: 19px; color: var(--soft); max-width: 60ch; text-wrap: pretty; }
+.more { margin-top: 12px; }
 .do { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .big { display: inline-flex; align-items: center; min-height: 50px; padding: 0 24px; border: 0; border-radius: 25px; background: var(--sea); color: var(--on-sea); font: inherit; font-size: 17px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .os { width: 21px; height: 21px; margin-right: 10px; fill: currentcolor; flex: none; }

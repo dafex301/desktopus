@@ -10,6 +10,13 @@ Thank you for helping. Small things count: a sentence such as "works on my mouse
 - **New protocols.** See below.
 - **Everything else.** Interface, equalizer presets, Linux and macOS, texts. For something big, open an issue first, so that nobody works for nothing.
 
+## By hand or with AI
+
+Both are welcome, and you do not need to explain which one you used. Much of Desktopus itself is written with AI assistants.
+Every contribution is looked at in the same way: does it work, is it safe for the device, and was it tried?
+
+One thing an AI cannot do for you: say that it works on a real device. Please try it on yours, or write that nobody has yet.
+
 ## Reverse engineering a device
 
 The aim is to replace the maker's app, by learning what it says to the device. We use

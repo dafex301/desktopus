@@ -185,6 +185,12 @@ function home({ own, waiting, many }) {
 </ul>
 </section>
 <section class="split">
+<div><h2>Made with AI, and open about it</h2></div>
+<div><p class="lead">Desktopus is a side project, and most of its code is written with AI assistants. By hand or with AI makes no difference to us, as long as it works and is safe for your device. "Tested" here always means that a person saw it work on a real one.</p>
+<p class="lead more">Want to help? Pull requests made with AI are just as welcome.</p>
+<p class="do"><a class="big soft" href="${REPO}/blob/main/CONTRIBUTING.md">How to contribute</a></p></div>
+</section>
+<section class="split">
 <div><h2>Yours is missing?</h2></div>
 <div><p class="lead">A device is one data file, no code. Make it once, share it as a file, and anyone can open it in Desktopus. No account and no waiting for a new version.</p>
 <p class="do"><a class="big soft" href="${REPO}/blob/main/docs/adding-a-device.md">How to add a device</a><a class="big soft" href="${REPO}/issues/new/choose">Ask for it</a></p></div>
