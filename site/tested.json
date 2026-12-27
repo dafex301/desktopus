@@ -1,0 +1,69 @@
+{
+  "about": "What a person saw work on the real device. docs/tested-devices.md and the website are made from it: node tools/site.mjs --docs. level: works = changing was tested, reads = only reading was tested, seen = only recognised.",
+  "devices": [
+    {
+      "id": "wobkey-rainy-75", "maker": "WOBKEY", "name": "Rainy 75", "kind": "keyboard", "level": "works", "color": "#6E94DB", "picture": "wobkey-rainy-75", "wide": true,
+      "connection": "2.4 GHz receiver", "system": "Windows 11",
+      "about": "A 75% mechanical keyboard. Desktopus changes its keys and lighting through VIA, the open keyboard protocol in its factory firmware, so there is no JSON file to look for and no web page to open.",
+      "works": ["Read all four layers of keys", "Change any key", "Brightness, effect, speed and colour of the lighting", "Store a macro and put the old ones back"],
+      "waits": ["Playing a stored macro", "Changing settings over the USB cable"],
+      "know": ["The keyboard does not report its battery with factory firmware.", "If the keys stay dark, press Fn + Backspace. That switch is on the keyboard only."]
+    },
+    {
+      "id": "vortexseries-ignix-f7", "maker": "VortexSeries", "name": "Ignix F7", "kind": "mouse", "level": "works", "color": "#EE8062", "picture": "vortexseries-ignix-f7",
+      "connection": "2.4 GHz receiver", "system": "Windows 11",
+      "about": "A wireless gaming mouse. This is the original F7, not the V2 or Pro. Desktopus replaces the maker's program for its everyday settings, which stay in the mouse.",
+      "works": ["Read all settings and the battery", "DPI values of each stage", "Colours of the DPI stages", "Polling rate", "What each button does", "Sleep time"],
+      "waits": ["Click delay"],
+      "know": ["It ignores the macro format of similar mice, so macros are not offered. A button can press a keyboard shortcut."]
+    },
+    {
+      "id": "8bitdo-ultimate-2-bluetooth", "maker": "8BitDo", "name": "Ultimate 2 Bluetooth", "kind": "controller", "level": "works", "color": "#E99AB5", "picture": "8bitdo-ultimate-2",
+      "connection": "USB cable", "system": "Windows 11",
+      "about": "A controller with four extra buttons. Desktopus shows every press live and writes button profiles into the controller itself.",
+      "works": ["Read the profiles in the controller", "Button mapping, including the four extra buttons", "Stick range", "Light modes", "Live view of buttons and sticks"],
+      "waits": ["Trigger range", "Vibration", "Swap and invert options", "Motion control"],
+      "know": ["Changing settings needs the USB cable. Over the receiver, Desktopus shows buttons and sticks only.", "A profile starts working after you press the profile button on the controller."]
+    },
+    {
+      "id": "aoc-u27g4xm", "maker": "AOC", "name": "U27G4XM", "kind": "monitor", "level": "reads", "color": "#5FA88A", "picture": "aoc-u27g4xm",
+      "connection": "DisplayPort", "system": "Windows 11",
+      "about": "A 27 inch 4K gaming monitor. Desktopus talks to it through DDC/CI, the control channel in the video cable, so you can leave the buttons on the monitor alone.",
+      "works": ["Read brightness, contrast, colour and input"],
+      "waits": ["Changing brightness, contrast, colour and input", "Turning HDR on and off"],
+      "know": ["If a monitor does not answer, switch on DDC/CI in its own menu."]
+    },
+    {
+      "id": "aoc-24g4", "maker": "AOC", "name": "24G4", "kind": "monitor", "level": "reads", "color": "#57AEB8", "picture": "aoc-24g4",
+      "connection": "Video cable", "system": "Windows 11",
+      "about": "A 24 inch gaming monitor. Desktopus talks to it through DDC/CI, the control channel in the video cable, so you can leave the buttons on the monitor alone.",
+      "works": ["Read brightness, contrast, colour and input"],
+      "waits": ["Changing brightness, contrast, colour and input", "Turning HDR on and off"],
+      "know": ["If a monitor does not answer, switch on DDC/CI in its own menu."]
+    },
+    {
+      "id": "obsbot-meet-2", "maker": "OBSBOT", "name": "Meet 2", "kind": "camera", "level": "reads", "color": "#F0BE4A", "picture": "obsbot-meet-2",
+      "connection": "USB cable", "system": "Windows 11",
+      "about": "A small 4K webcam. Desktopus reads its standard camera settings, never its firmware, and can give the picture a colour look through OBS Studio.",
+      "works": ["Read exposure, focus and white balance"],
+      "waits": ["Changing the camera's settings", "Colour looks through a real OBS Studio"],
+      "know": ["The original values are saved before the first change and can be put back."]
+    },
+    {
+      "id": "rode-nt-usb-mini", "maker": "RØDE", "name": "NT-USB Mini", "kind": "microphone", "level": "reads", "color": "#A48BDB", "picture": "rode-nt-usb-mini",
+      "connection": "USB cable", "system": "Windows 11",
+      "about": "A USB desktop microphone. Desktopus shows its level and can add noise suppression, a gate and other effects through OBS Studio.",
+      "works": ["Read level and mute"],
+      "waits": ["Changing level and mute", "Effects through a real OBS Studio"],
+      "know": ["Effects are heard in OBS recordings and streams only, unless you add a virtual audio cable."]
+    },
+    {
+      "id": "focusrite-scarlett-solo-3", "maker": "Focusrite", "name": "Scarlett Solo 3rd Gen", "kind": "audio interface", "level": "seen", "color": "#c21d28", "picture": "focusrite-scarlett-solo-3",
+      "connection": "USB cable", "system": "Windows 11",
+      "about": "A USB audio interface. Desktopus lists it as a sound output, with volume and an equalizer through Equalizer APO.",
+      "works": ["Recognised and shown"],
+      "waits": ["Volume", "Equalizer"],
+      "know": ["The equalizer needs Equalizer APO, a free program for Windows that you install yourself."]
+    }
+  ]
+}

@@ -6,7 +6,7 @@
 
 | Device | Read settings | Change settings |
 |---|---|---|
-| VortexSeries Ignix F7 (2.4 GHz) | Tested | DPI values and polling rate tested; buttons, sleep time, click delay and stage colours built, not yet tested on hardware |
+| VortexSeries Ignix F7 (2.4 GHz) | Tested | DPI values, stage colours, polling rate, buttons and sleep time tested; click delay built, not yet tested on hardware |
 | WOBKEY Rainy 75 (2.4 GHz, cable) | Tested on 2.4 GHz | Keys and lighting tested on 2.4 GHz |
 | Other VIA keyboards | Import the VIA JSON file | Import the VIA JSON file |
 | Other mice on the same 1d57 receiver | Read only | No |

@@ -196,6 +196,8 @@ impl Live {
     }
     /// Draws into BGRA pixels, over `ground`.
     pub fn draw(&self, room: &mut soft::Room, shot: &Shot, ground: [u8; 3], out: &mut [u8]) { soft::draw(room, &self.made.make.model, shot.w, shot.h, shot.rect, &shot.look(), Some(ground), out); }
+    /// The same with nothing behind it, for the website. The colours are multiplied by alpha.
+    pub fn cut_out(&self, room: &mut soft::Room, shot: &Shot, out: &mut [u8]) { soft::draw(room, &self.made.make.model, shot.w, shot.h, shot.rect, &shot.look(), None, out); }
     fn seen(&self, shot: &Shot) -> soft::View { soft::View::new(&self.made.make.model.frame, shot.rect, &shot.look()) }
     pub fn spots(&self, shot: &Shot, parts: &[String]) -> Vec<Option<Spot>> {
         let view = self.seen(shot);

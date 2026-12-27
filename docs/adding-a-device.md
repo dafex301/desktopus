@@ -58,11 +58,14 @@ counts as untested on their side until they allow changes.
 1. Save the file as `core/devices/<id>.json`. The build picks it up by itself.
 2. Set `read_tested` and `write_tested` only for what you tried on your own
    device, and list the rest in `support.untried`.
-3. Run these, then open a pull request:
+3. If you tested it, add it to `site/tested.json` with what you saw working and what not. The [list of tested devices](tested-devices.md) and
+   the website are made from it.
+4. Run these, then open a pull request:
 
 ```powershell
 cargo run -p desktopus-core -- check core/devices/<id>.json
 cargo run -p desktopus-core -- devices --markdown > docs/devices.md
+node tools/site.mjs --docs
 cargo test
 ```
 

@@ -35,8 +35,8 @@ Desktop plus octopus: one body, many arms, and each arm holds a device.
 ![The page of a camera: its 3D model on the left, color looks on the right](docs/images/camera.webp)
 
 About 450 mice and keyboards from Logitech, Razer, Corsair, SteelSeries, ASUS and others work through
-[PeriHub](https://github.com/hex-dump/perihub)'s drivers. The [full device list](docs/devices.md) and
-[what was tested on real hardware](docs/features.md) are kept honest: a lot is built but still waits for someone who owns the device.
+[PeriHub](https://github.com/hex-dump/perihub)'s drivers. See [which devices were tested](docs/tested-devices.md),
+the [full list with USB ids](docs/devices.md) and [what works on each kind](docs/features.md). They are kept honest: a lot is built but still waits for someone who owns the device.
 
 | System | State |
 |---|---|
