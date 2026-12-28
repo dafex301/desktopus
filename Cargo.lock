@@ -1157,6 +1157,7 @@ dependencies = [
  "desktopus-core",
  "iced_runtime",
  "kit",
+ "memmap2",
  "pages-hid",
  "pages-media",
  "pages-monitor",
@@ -2437,6 +2438,11 @@ dependencies = [
  "iced_graphics",
  "kurbo 0.10.4",
  "log",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "objc2-io-surface",
+ "objc2-quartz-core 0.3.2",
+ "raw-window-handle",
  "rayon",
  "rustc-hash 2.1.5",
  "softbuffer",
@@ -3780,6 +3786,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "180788110936d59bab6bd83b6060ffdfffb3b922ba1396b312ae795e1de9d81d"
 dependencies = [
  "bitflags 2.13.2",
+ "libc",
  "objc2 0.6.5",
  "objc2-core-foundation",
 ]

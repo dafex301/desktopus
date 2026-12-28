@@ -39,6 +39,18 @@ pub fn tidy() {
     }
 }
 
+/// Call it on a thread that draws what the user waits for. On a Mac an ordinary thread stands behind everything that another
+/// program computes, so that things stutter while a video is being made. These threads only work while something moves.
+pub fn drawing() {
+    #[cfg(target_os = "macos")]
+    {
+        unsafe extern "C" { fn pthread_set_qos_class_self_np(class: u32, less: i32) -> i32; }
+        const USER_INTERACTIVE: u32 = 0x21;
+        // SAFETY: it only touches the thread that calls it.
+        unsafe { pthread_set_qos_class_self_np(USER_INTERACTIVE, 0); }
+    }
+}
+
 /// Whether the user asked the system for fewer animations.
 pub fn still() -> bool {
     #[cfg(windows)]

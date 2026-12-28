@@ -13,6 +13,7 @@ only headings (three #) and bullets. New lines go under "Unreleased", and `node 
 ### Better
 
 - The picture of a camera stays in view while you change its look, color or settings.
+- On a Mac, the window and the 3D view move smoothly, also on a Retina screen. While nothing moves, Desktopus hardly uses the processor.
 - The icon in the menu bar of a Mac is white or black, like the ones beside it.
 
 ### Fixed
