@@ -34,7 +34,7 @@ pub enum Msg {
     Show(Option<String>),
     Frame(Instant), /** A frame of a window nobody looks at closely. */ Slow, /** It moved there, or its button went up. */ Pointer(window::Id, Option<iced::Point>), /** The artist has something. */ Drawn, Window(window::Id, window::Event), Scale(window::Id, f32), System(theme::Mode), /** A key no field used. */ Key(window::Id, keyboard::Event),
     Mail(u64, Parcel<Mail>), Listed(usize, Parcel<List>),
-    News(NewsMsg), /** A file with all settings was taken in. */ Moved(std::result::Result<String, String>), Refresh, /** Something was plugged in or out. */ Plugged, /** It has moved or changed its size, and fills the screen or not. */ Placed(bool), Dark, /** What the settings say now, and a sentence about it. */ Set(Settings, Option<String>), /** A file was taken in, or a model removed. */ Taken(std::result::Result<Option<desk::share::Opened>, String>), Over(Option<Over>), Add(String),
+    News(NewsMsg), /** A file with all settings was taken in. */ Moved(std::result::Result<String, String>), Refresh, /** Something was plugged in or out. */ Plugged, /** It has moved or changed its size, and fills the screen or not. */ Placed(bool), Dark, /** What the settings say now, and a sentence about it. */ Set(Settings, Option<String>), /** A file was taken in, or a model removed. */ Taken(std::result::Result<Option<desk::share::Opened>, String>), Over(Option<Over>), Add(String), /** A file waits for the user's word. */ Which(desk::share::Question, Parcel<Vec<u8>>), /** They want that file. */ Use,
     Home(crate::home::HomeMsg), Stage(StageMsg), Tray(crate::panel::TrayMsg),
     Item(Side, draw::Msg),
     /// The user picked a file for an item. Nothing when they changed their mind.
@@ -44,7 +44,7 @@ pub enum Msg {
 }
 /// What lies over the grid.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Over { Add, Settings, News }
+pub enum Over { Add, Settings, News, /** A file for a device that is known already: see `asking`. */ Which }
 
 static MAILBOX: LazyLock<(mpsc::UnboundedSender<Msg>, Mutex<Option<mpsc::UnboundedReceiver<Msg>>>)> = LazyLock::new(|| { let (tx, rx) = mpsc::unbounded(); (tx, Mutex::new(Some(rx))) });
 /// Sends a message to the window from any thread.
@@ -71,7 +71,7 @@ pub struct App {
     pub services: Arc<Services>, pub desk: Desk, pub looks: HashMap<String, Look>, pub settings: Settings,
     pub dark: bool, system: theme::Mode, pub artist: Artist, waiting: usize, last: Instant, asked: Instant, /** The window has the keys. */ focused: bool, /** The window's place, for next time. */ place: desk::place::Last, spot: Option<iced::Point>, /** The user wants fewer animations. */ pub still: bool, pub news: Updates, pointed: Instant, /** A `Slow` is on its way. */ slow: bool,
     pub main: Option<Win>, pub panel: Panel, full: Option<(window::Id, u64)>, pub home: crate::home::Home, pub stage: Option<Stage>, pub over: Option<Over>, pub toast: Option<Toast>,
-    pub clients: HashMap<u64, Client>, number: u64, pub tiles: HashMap<(Place, String), Tile>, pub scanning: bool, pub ready: bool, seen: Instant, pub wanted: Option<String>, opened: Option<desk::share::Opened>, pub clicks: Clicks, /** Where the pointer is. */ pub at: iced::Point, tray: Option<desk::tray::Tray>, pub states: [draw::State; 2],
+    pub clients: HashMap<u64, Client>, number: u64, pub tiles: HashMap<(Place, String), Tile>, pub scanning: bool, pub ready: bool, seen: Instant, pub wanted: Option<String>, opened: Option<desk::share::Opened>, pub asking: Option<(desk::share::Question, Parcel<Vec<u8>>)>, pub clicks: Clicks, /** Where the pointer is. */ pub at: iced::Point, tray: Option<desk::tray::Tray>, pub states: [draw::State; 2],
 }
 
 impl App {
@@ -102,7 +102,7 @@ impl App {
     pub fn new(services: Arc<Services>, sources: Vec<Arc<dyn Source>>, cache: Option<PathBuf>) -> Self {
         let now = Instant::now();
         let mut app = Self { desk: Desk::new(services.clone(), sources), settings: Settings::default(), looks: HashMap::new(), dark: false, system: theme::Mode::Light, artist: Artist::new(cache, || post(Msg::Drawn)), waiting: 0, last: now, asked: now, focused: true, place: Default::default(), spot: None, still: false, news: Updates::default(), pointed: now, slow: false,
-            main: None, panel: Panel::default(), full: None, home: Default::default(), stage: None, over: None, toast: None, clients: HashMap::new(), number: 0, tiles: HashMap::new(), scanning: false, ready: false, seen: now, wanted: None, opened: None, clicks: Clicks::default(), at: iced::Point::ORIGIN, tray: None, states: Default::default(), services };
+            main: None, panel: Panel::default(), full: None, home: Default::default(), stage: None, over: None, toast: None, clients: HashMap::new(), number: 0, tiles: HashMap::new(), scanning: false, ready: false, seen: now, wanted: None, opened: None, asking: None, clicks: Clicks::default(), at: iced::Point::ORIGIN, tray: None, states: Default::default(), services };
         app.shade();
         app.dress();
         app
@@ -222,6 +222,7 @@ impl App {
         let mine = self.stage.as_ref().is_some_and(|s| s.page == id);
         Task::batch(asks.into_iter().map(|a| match a {
             Ask::Toast(t) => self.say(t),
+            Ask::Copy(t) => iced::clipboard::write(t),
             Ask::Refresh => self.scan(),
             Ask::Tab(t) if mine => self.tab(&t),
             Ask::Pick(i) if mine => self.pick(&i),
@@ -358,6 +359,12 @@ impl App {
             Msg::Dark => { desk::settings::set_mode(&self.services.memory, Some(!self.dark)); self.shade(); self.recolor(); Task::none() }
             Msg::Over(o) => { self.over = o; self.states[1].clear(); if o == Some(Over::Settings) { load(self.services.clone(), None); } Task::none() }
             Msg::Add(id) => { self.desk.show(&id, true); self.dress(); if self.desk.others().is_empty() { self.over = None; } Task::none() }
+            Msg::Which(q, bytes) => { (self.asking, self.over) = (Some((q, bytes)), Some(Over::Which)); Task::none() }
+            Msg::Use => {
+                self.over = None;
+                if let Some(bytes) = self.asking.take().and_then(|a| a.1.take()) { let services = self.services.clone(); std::thread::spawn(move || post(Msg::Taken(desk::share::open_file(&services, &Files, &bytes, true).map(Some)))); }
+                Task::none()
+            }
             Msg::Home(m) => self.home_msg(m),
             Msg::Stage(m) => self.stage_msg(m),
             Msg::Tray(m) => self.tray_msg(m),
@@ -529,9 +536,10 @@ impl App {
     }
     fn item_event(&mut self, side: Side, id: String, e: Event) -> Task<Msg> {
         match side {
-            Side::Stage => match self.stage.as_ref().map(|s| (s.page, s.history.is_some())) {
-                Some((_, true)) => self.history_event(&id, e),
-                Some((page, false)) => self.with(page, |p, cx| p.event(&id, e, cx)),
+            Side::Stage => match self.stage.as_ref().map(|s| (s.page, s.custom, s.history.is_some())) {
+                Some((_, true, _)) => self.custom_event(&id),
+                Some((_, _, true)) => self.history_event(&id, e),
+                Some((page, ..)) => self.with(page, |p, cx| p.event(&id, e, cx)),
                 None => Task::none(),
             },
             Side::Tray => { let Some(page) = self.panel.page else { return Task::none() }; self.panel.touched = true; self.with(page, |p, cx| p.event(&id, e, cx)) }
@@ -552,7 +560,10 @@ impl App {
             Do::Start(on) => { self.settings.start = on; std::thread::spawn(move || { let r = desk::startup::set(on).err(); load(services, r); }); }
             Do::Alerts(on) => { self.settings.alerts = on; std::thread::spawn(move || { let r = desk::battery::set_alerts(on).err(); load(services, r); }); }
             Do::Open(bytes) if desk::moving::is_it(&bytes) => { std::thread::spawn(move || post(Msg::Moved(desk::moving::open(&services, &Files, &bytes).map(|o| o.toast())))); }
-            Do::Open(bytes) => { std::thread::spawn(move || post(Msg::Taken(desk::share::open_file(&services, &Files, &bytes).map(Some)))); }
+            Do::Open(bytes) => { std::thread::spawn(move || post(match desk::share::question(&services, &bytes) {
+                Some(q) => Msg::Which(q, Parcel::new(bytes)),
+                None => Msg::Taken(desk::share::open_file(&services, &Files, &bytes, false).map(Some)),
+            })); }
             Do::Update => return self.news_button(),
             Do::Auto(on) => if on && self.news.leaving.is_none() { return self.news_msg(NewsMsg::Tick); },
             Do::News => self.over = Some(Over::News),
@@ -563,6 +574,7 @@ impl App {
             Do::Report => { std::thread::spawn(move || saved(desk::report::write(&services, crate::news::VERSION), services)); }
             Do::Save => { std::thread::spawn(move || saved(desk::moving::save(&services), services)); }
             Do::Reset => { self.news.over = true; return self.update(Msg::Quit); }
+            Do::Forget(id) => { std::thread::spawn(move || { let r = services.engine().store.remove_definition(&id); post(Msg::Taken(r.map(|_| None))); post(Msg::Refresh); }); }
             Do::Remove(id) => { std::thread::spawn(move || { let r = services.engine().store.remove_model(&id); post(Msg::Taken(r.map(|_| None))); }); }
         }
         Task::none()

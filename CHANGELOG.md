@@ -21,6 +21,21 @@ only headings (three #) and bullets. New lines go under "Unreleased", and `node 
 - On a Mac, inner parts of the computer such as als-temp and cma are no longer offered as devices.
 - On a Mac, Desktopus can ask for the camera and the microphone. Before, macOS refused without a question.
 
+## 0.1.4 - 2026-12-28
+
+### New
+
+- Copy for your AI: a device that is not available yet can be added by your own AI assistant, right on your computer: copy the text, paste it there. It works best for VIA keyboards and relatives of devices Desktopus knows.
+- Customize, at the top of every device: for when you want more than its settings. Copy a text for your AI assistant, or open the guide and build it yourself.
+- The program answers commands in a terminal, for example "Desktopus scan". "Desktopus help" lists them.
+- The settings list the device files you added, and remove them.
+
+### Safer
+
+- A file for a device you already have no longer takes its place silently. Desktopus asks which one you want.
+- Allowing changes to an added device counts for that file only. Another file asks again.
+- Device files may hold only plain, short text.
+
 ## 0.1.3 - 2026-12-28
 
 ### Better

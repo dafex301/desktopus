@@ -37,6 +37,7 @@ fn curve(name: &str, gain: f64) -> Preset { Preset { name: name.into(), bands: v
 fn definition(name: &str) -> String {
     let mut d: Value = serde_json::from_str(&fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../core/devices/wobkey-rainy-75.json")).unwrap()).unwrap();
     (d["id"], d["name"]) = ("my-board".into(), name.into());
+    for m in d["match"].as_array_mut().unwrap() { m["vid"] = "fff1".into(); }
     d.to_string()
 }
 fn scene(name: &str, percent: u8) -> Value { json!({ "name": name, "why": "Your own", "own": true, "percent": { "brightness": percent }, "tint": null, "preset": 5 }) }
@@ -144,6 +145,16 @@ fn what_is_here_already_stays() {
     assert!(there.engine().store.models()[0].text.contains("size"));
     assert_eq!(there.engine().store.own_scenes().unwrap().iter().map(|s| s.name.clone()).collect::<Vec<_>>(), ["work", "Work 2"]);
     assert_eq!(presets(&new).iter().map(|p| (p.name.as_str(), p.bands[0].gain)).collect::<Vec<_>>(), [("Loud", 6.0), ("Soft", 9.0), ("Soft 2", 1.0)]);
+}
+
+#[test]
+fn a_device_file_among_the_settings_takes_no_place_of_another() {
+    let (here, home) = full("place");
+    let mut all: Value = serde_json::from_slice(&saved(&here, &home)).unwrap();
+    all["definitions"][0]["match"][0]["vid"] = "320f".into();
+    let (there, _) = desk("place-to");
+    assert_eq!(moving::open(&there, &Files, all.to_string().as_bytes()).unwrap().kept, ["My board"]);
+    assert!(there.engine().store.own_definitions().is_empty());
 }
 
 #[test]

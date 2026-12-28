@@ -130,7 +130,7 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 22px; }
   .card.wide .pic:not(.wide) { width: 230px; }
   .card b, .small .card b { left: 16px; right: 12px; font-size: 17px; }
   .card .sub { left: 16px; bottom: 16px; }
-  header nav a[href*="github.com"] { display: none; }
+  header nav a:is([href*="github.com"], [href$="customize/"]) { display: none; }
   .find .big { flex: 1 0 100%; justify-content: center; }
   .find input { flex-basis: 100%; }
   .all thead { display: none; }
@@ -142,3 +142,24 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 22px; }
   .meaning div { grid-template-columns: 1fr; gap: 4px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+/* The guide */
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { position: relative; counter-increment: step; padding: 0 0 22px 58px; min-height: 60px; color: var(--soft); max-width: 68ch; }
+.steps li::before { content: counter(step); position: absolute; left: 0; top: -4px; width: 38px; height: 38px; border-radius: 50%; background: var(--panel); color: var(--ink); font-weight: 600; text-align: center; line-height: 38px; }
+.steps b { color: var(--ink); font-weight: 600; }
+.steps + .lead { margin-top: 8px; }
+.ways th[scope] { font-weight: 600; white-space: nowrap; }
+#ai, #hand, #new { scroll-margin-top: 24px; }
+@media (max-width: 760px) {
+  .ways thead { display: none; }
+  .ways tr { display: block; padding: 14px 0; border-top: 1px solid var(--line); }
+  .ways th, .ways td { display: block; border: 0; padding: 1px 0; }
+  .ways td:nth-child(2)::before { content: "Code: "; }
+  .ways td:nth-child(3) { color: var(--soft); }
+}
+.prompt { margin: 6px 0 30px; }
+.prompt p { color: var(--soft); }
+.prompt b { color: var(--ink); font-weight: 600; }
+.prompt pre { margin: 14px 0 0; padding: 20px 22px; max-height: 320px; overflow: auto; border-radius: 20px; background: var(--panel); font: 450 15px/1.55 Onest, "Segoe UI", system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+.prompt .do { align-items: center; margin-top: 14px; }
+button.big { cursor: pointer; }

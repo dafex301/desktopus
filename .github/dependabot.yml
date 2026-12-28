@@ -3,10 +3,14 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    # A version that was made to do harm is mostly found within days.
+    cooldown: { default-days: 7 }
     groups: { actions: { patterns: ["*"] } }
   - package-ecosystem: cargo
     directory: /
     schedule: { interval: monthly }
+    # A version that was made to do harm is mostly found within days.
+    cooldown: { default-days: 7 }
     groups: { packages: { patterns: ["*"], update-types: [minor, patch] } }
     # Big steps need work on our side, so nobody is reminded of them every month.
     ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]

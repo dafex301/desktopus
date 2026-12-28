@@ -1,5 +1,6 @@
 //! Desktopus core: find peripherals, identify them from data files, and read or
 //! change their settings. Rules only, no AI and no network access.
+pub mod cli;
 pub mod definition;
 pub mod engine;
 pub mod families;

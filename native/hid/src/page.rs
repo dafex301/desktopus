@@ -1,11 +1,11 @@
 //! One open device.
 use crate::parts::{Part, Row, tab};
-use crate::session::{Hub, Note, One, Session, Want, asleep, connection};
+use crate::session::{Hub, Note, One, Session, Want, asleep, connection, kind_of};
 use crate::{keyboard, macros, mouse, pad, settings};
 use desktopus_core::definition::{Family, Kind, Labels};
 use desktopus_core::model::Feature;
 use desktopus_core::scan::{Found, Status};
-use kit::page::{Away, Backups, Mail};
+use kit::page::{Away, Backups, Mail, customize, guide, plain_name, program};
 use kit::{Backup, Cx, Device, Event, Item, Notice, Page, Scene, Tab, item::action};
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -31,6 +31,23 @@ fn hint(s: &Session) -> Option<Row> { (!s.d.hint.is_empty()).then(|| Item::sente
 fn report() -> [Row; 2] {
     [Row::from(Item::actions("report", "", vec![action("report", "Save device report")])).pick(|s, _| s.wants.push(Want::Report)), Item::sentence("private", "It lists the USB id and channels. No serial number, nothing you typed.").into()]
 }
+/// Not supported yet, but perhaps it can be: an assistant that runs commands on this computer may add it.
+fn open_for_help(d: &Found) -> bool { d.kind.is_some() && (matches!(d.status, Status::NeedsLayout | Status::ReadOnly | Status::Unknown) || (d.status == Status::Recognised && d.definition.is_none())) }
+/// What the user hands to their assistant. `program` is where the app runs from.
+pub fn for_ai(d: &Found, program: &str) -> String {
+    let kind = match d.kind { Some(Kind::Mouse) => "mouse", Some(Kind::Keyboard) => "keyboard", Some(Kind::Controller) => "controller", None => "device" };
+    format!("Help me add my {kind} to Desktopus, the app for my desk setup. It is connected to this computer and does not work with the app yet.\n\n\
+        Name it reports: {}\nUSB id: {}\n\n\
+        You need to run commands on this computer. If you cannot, say so and stop. First run this and follow what it prints:\n\n{}\n\n\
+        Talk to the device only through that program. Ask me before you download anything or change a setting. Never send firmware, reset or pairing commands. If it needs a protocol that Desktopus does not know, tell me instead of guessing.", plain_name(&d.name), d.key, guide(program, ""))
+}
+fn ai_rows(s: &Session) -> Vec<Row> {
+    if !open_for_help(&s.d) { return vec![]; }
+    let words = if s.d.status == Status::NeedsLayout { "Your AI assistant can look for the layout file and add it." } else { "Your device is not available yet. Want to make it work yourself? Copy this to your AI assistant." };
+    let more = if s.d.status == Status::NeedsLayout { "" } else { "It works best for relatives of devices Desktopus knows. A completely new protocol still needs code. " };
+    vec![Item::sentence("ai-why", words).into(),
+        Row::from(Item::actions("ai", "", vec![action("copy", "Copy for your AI")]).note(format!("For one that can run commands on this computer, such as Claude Code. {more}The text holds the name and USB id of the device and where Desktopus is installed."))).pick(|s, _| s.wants.push(Want::Copy))]
+}
 fn about_rows(s: &Session) -> Vec<Row> {
     let d = &s.d;
     let mut out = vec![];
@@ -42,6 +59,7 @@ fn about_rows(s: &Session) -> Vec<Row> {
     if s.state.is_some() && s.writable() && !(d.write_tested && d.untried.is_empty()) { out.push(Row::from(Item::toggle("allow", "Allow what nobody has tried", s.allowed())).toggle(|s, on| s.allow(on))); }
     if s.state.is_some() && matches!(s.family(), Some(Family::Beken1d57 | Family::Via)) { out.push(Row::from(Item::actions("again", "", vec![action("again", "Read it again")])).pick(|s, _| s.wants.push(Want::Read))); }
     out.extend(hint(s));
+    if d.status != Status::NeedsLayout { out.extend(ai_rows(s)); }
     if d.kind == Some(Kind::Controller) && pad::labels(s) == Some(Labels::Nintendo) { out.push(Item::sentence("names", "Computers use Xbox names, so A and B can look swapped.").into()); }
     out.extend(report());
     out
@@ -51,11 +69,11 @@ fn layout(s: &Session) -> Vec<Row> {
     let import = Row::from(Item::file("layout", "Key layout", &["json"], "Open its VIA file")).on(|s, e| if let Event::File(_, bytes) = e {
         match String::from_utf8(bytes.clone()) { Ok(text) => s.wants.push(Want::Import(text)), Err(_) => s.toast("This is not a text file") }
     });
-    vec![import, about(s)]
+    std::iter::once(import).chain(ai_rows(s)).chain([about(s)]).collect()
 }
 
 fn parts(s: &Session) -> Vec<Part> {
-    let plain = || vec![tab("device", "Device", |s| hint(s).into_iter().chain(report()).collect(), None)];
+    let plain = || vec![tab("device", "Device", |s| hint(s).into_iter().chain(ai_rows(s)).chain(report()).collect(), None)];
     let with_about = |mut all: Vec<Part>| {
         if let Some(last) = all.last_mut() { let rows = last.rows.clone(); last.rows = std::rc::Rc::new(move |s| { let mut r = rows(s); r.push(about(s)); r }); }
         all
@@ -130,6 +148,10 @@ impl Open {
                 Want::Macros => self.one.load_macros(),
                 Want::Active => self.one.look_again(),
                 Want::Report => self.one.report(),
+                Want::Copy => {
+                    cx.copy(for_ai(&self.one.lock().d, &program()));
+                    cx.toast("Copied. Paste it to your AI assistant.");
+                }
                 Want::Import(text) => self.one.import(text),
                 Want::Tab(id) => cx.go_tab(id),
                 Want::Item(id) => cx.pick(id),
@@ -159,6 +181,10 @@ impl Page for Open {
             let run = parts(s).iter().find_map(|p| (p.rows)(s).iter().find_map(|r| r.run(item))).or_else(|| quick(s).iter().find_map(|r| r.run(item)));
             if let Some(run) = run { run(s, &event); }
         });
+    }
+    fn for_ai(&self, program: &str) -> Option<String> {
+        let d = &self.one.lock().d;
+        Some(if open_for_help(d) { for_ai(d, program) } else { customize(&kind_of(d), &d.name, Some(&d.key), program) })
     }
     fn receive(&mut self, data: Mail, cx: &mut Cx) {
         let Ok(note) = data.downcast::<Note>() else { return };

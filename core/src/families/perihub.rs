@@ -298,6 +298,7 @@ pub fn definition(id: &str) -> Option<Definition> {
         controller: None,
         notes: String::new(),
         credits: vec!["PeriHub, https://github.com/hex-dump/perihub".into()],
+        own: false,
     })
 }
 

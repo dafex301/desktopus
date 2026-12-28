@@ -2,6 +2,13 @@
 *                    @dafex301
 /.github/            @dafex301
 /app/                @dafex301
+/native/             @dafex301
+/tools/              @dafex301
+/tests/              @dafex301
+# People hand these to an AI assistant that runs commands on their computer.
+/AGENTS.md           @dafex301
+/CLAUDE.md           @dafex301
+/docs/ai-guide.md    @dafex301
 /core/src/           @dafex301
 /vendor/             @dafex301
 /ui/vendor/          @dafex301

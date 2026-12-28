@@ -3,6 +3,11 @@
 Desktopus sets up mice, keyboards and controllers. People will ask you to "set up my
 device" or "add my device". This file says how to do that safely.
 
+**Is Desktopus installed, and does the user only want their own device to work?** Then you need nothing from this repository. Run
+`Desktopus guide` with the installed program (the file the app runs from) and follow it. The same text is in [docs/ai-guide.md](docs/ai-guide.md).
+Does the device work already, and they want more from it? `Desktopus guide customize`, or [docs/ai-customize.md](docs/ai-customize.md).
+Go on here when you work on the code or want the device to become part of the app.
+
 `core/devices` is the device database: one JSON file per device. The app itself
 uses no AI. You only help to write data files and, rarely, a protocol module.
 
@@ -41,8 +46,9 @@ cargo run -p desktopus-core -- apply <vid:pid> '[{"type":"polling","hz":1000}]'
 ```
 
 - Tell the user what you will change and wait for a yes.
-- `apply` refuses parts nobody has tried. Add `--allow-untested` only after the
-  user agrees to be the first, for one small change at a time.
+- `apply` refuses parts nobody has tried. Only the user can allow them: they open the
+  device in Desktopus and press **Allow**. Never write that agreement into a file
+  yourself. Then make one small change at a time.
 - The change types are the `Change` enum in `core/src/model.rs`.
 - `apply` makes a backup and reads the change back. Undo it in the app under Backups.
 

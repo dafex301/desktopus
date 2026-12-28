@@ -37,6 +37,9 @@ pub struct Definition {
     pub notes: String,
     #[serde(default)]
     pub credits: Vec<String>,
+    /// The user added this file. Known from where it lies, never from what it says.
+    #[serde(skip)]
+    pub own: bool,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -221,6 +224,19 @@ pub fn hex16(text: &str) -> Result<u16> {
     u16::from_str_radix(t, 16).map_err(|_| format!("\"{text}\" is not a USB id"))
 }
 
+/// Text from a file ends up on screens, on the website, in a terminal and before AI assistants. So it is one short line that shows
+/// all it holds: no line breaks, nothing invisible, no marks that mean something to a web page or a table, no address.
+fn plain(what: &str, text: &str, most: usize) -> Result<()> {
+    let hidden = |c: char| c.is_control() || matches!(c as u32, 0xad | 0x34f | 0x61c | 0x115f | 0x1160 | 0x17b4 | 0x17b5 | 0x180e | 0x200b..=0x200f | 0x2028..=0x202e | 0x2060..=0x206f | 0x3164 | 0xfeff | 0xffa0 | 0xfff9..=0xfffb | 0xe0000..=0xe0fff);
+    if text.chars().count() > most {
+        return Err(format!("{what} may have at most {most} characters"));
+    }
+    if text.contains("://") || text.chars().any(|c| hidden(c) || "<>`|".contains(c)) {
+        return Err(format!("{what} may hold only plain text: one line, no address and no hidden characters"));
+    }
+    Ok(())
+}
+
 impl Definition {
     pub fn validate(&self) -> Result<()> {
         if self.schema != SCHEMA {
@@ -235,8 +251,20 @@ impl Definition {
         if self.name.trim().is_empty() || self.name.len() > 120 {
             return Err("The device needs a name of at most 120 characters".into());
         }
+        plain("The name", &self.name, 120)?;
+        plain("The maker's name", &self.vendor, 80)?;
+        plain("The note", &self.notes, 400)?;
+        if self.credits.len() > 30 {
+            return Err("The file names more than 30 sources".into());
+        }
+        // The one place for an address. Nothing opens it.
+        self.credits.iter().try_for_each(|c| plain("A source", &c.replace("https://", ""), 200))?;
         if self.matches.is_empty() {
             return Err("The file lists no USB ids".into());
+        }
+        // A file is for one product. One that names many would like to be everything.
+        if self.matches.len() > 40 {
+            return Err("The file lists more than 40 USB ids".into());
         }
         for m in &self.matches {
             hex16(&m.vid)?;
@@ -246,6 +274,13 @@ impl Definition {
         if let Some(k) = &self.keyboard {
             if k.rows == 0 || k.cols == 0 || k.rows > 32 || k.cols > 32 {
                 return Err("The key matrix must be between 1x1 and 32x32".into());
+            }
+            if k.keys.len() > 2048 || k.special_keys.len() > 256 {
+                return Err("The keyboard has more keys than any real one".into());
+            }
+            if let Some(l) = &k.lighting {
+                plain("The hint about the light", &l.hint, 300)?;
+                l.effects.iter().try_for_each(|e| plain("The name of an effect", e, 60))?;
             }
             if k.keys.iter().any(|key| key.row >= k.rows || key.col >= k.cols) {
                 return Err("A key lies outside the key matrix".into());
@@ -257,6 +292,7 @@ impl Definition {
                 return Err("The lighting needs 1 to 64 effects".into());
             }
             for s in &k.special_keys {
+                plain("The name of a special key", &s.name, 40)?;
                 // The maker's own range; anything lower is a standard key.
                 if hex16(&s.code)? < 0x7e00 || s.name.trim().is_empty() || s.name.len() > 40 {
                     return Err("A special key needs a code from 7e00 up and a name of at most 40 characters".into());
@@ -276,6 +312,22 @@ impl Definition {
             return Err("A VIA keyboard needs its key layout".into());
         }
         Ok(())
+    }
+
+    /// What this file says about how to talk to the device. Another name or another shape changes nothing about that.
+    pub fn mark(&self) -> String {
+        use sha2::{Digest, Sha256};
+        let what = serde_json::json!([self.kind, self.family, self.matches, self.keyboard, self.mouse_buttons]).to_string();
+        Sha256::digest(what.as_bytes()).iter().take(16).map(|b| format!("{b:02x}")).collect()
+    }
+
+    /// Whether some device could be taken for either of the two.
+    pub fn meets(&self, other: &Definition) -> bool {
+        let both = |a: &Option<String>, b: &Option<String>| match (a, b) { (Some(a), Some(b)) => hex16(a) == hex16(b), _ => true };
+        self.matches.iter().any(|a| other.matches.iter().any(|b| {
+            hex16(&a.vid) == hex16(&b.vid) && hex16(&a.pid) == hex16(&b.pid) && both(&a.reported_id, &b.reported_id)
+                && (a.model_byte.is_none() || b.model_byte.is_none() || a.model_byte == b.model_byte)
+        }))
     }
 
     pub fn find_match(&self, vid: u16, pid: u16, model: Option<u8>, reported: Option<u16>) -> Option<&Match> {
@@ -344,6 +396,7 @@ fn from_via(v: &Value) -> Result<Definition> {
         model3d: None,
         notes: "Imported from a VIA file.".into(),
         credits: vec![],
+        own: false,
     })
 }
 

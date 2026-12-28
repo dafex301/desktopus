@@ -79,6 +79,22 @@ fn the_window_from_start_to_end() {
     t.picture("home-dark");
     let _ = t.app.update(Msg::Over(Some(Over::Settings)));
     t.picture("settings");
+    // A file for a device the app knows waits for a word, and can be taken away again.
+    let mut f: serde_json::Value = serde_json::from_str(include_str!("../../../../core/devices/vortexseries-ignix-f7.json")).unwrap();
+    (f["id"], f["name"]) = ("better-f7".into(), "Better F7".into());
+    let own = |a: &App| a.services.engine().store.own_definitions().len();
+    let until = |t: &mut Test, done: &dyn Fn(&App) -> bool| for _ in 0..500 { t.settle(); if done(&t.app) { return; } std::thread::sleep(Duration::from_millis(10)); };
+    let _ = t.app.settings_event("device", Event::File("f.json".into(), f.to_string().into_bytes()));
+    until(&mut t, &|a| a.over == Some(Over::Which));
+    t.picture("which");
+    assert_eq!(own(&t.app), 0, "nothing is taken before the answer");
+    let _ = t.app.update(Msg::Use);
+    until(&mut t, &|a| a.settings.files.len() == 1);
+    assert!(own(&t.app) == 1 && t.app.over.is_none());
+    let _ = t.app.settings_event("file-better-f7", Event::Pick("drop".into()));
+    until(&mut t, &|a| a.settings.files.is_empty());
+    assert_eq!(own(&t.app), 0);
+    t.app.toast = None;
     let _ = t.app.update(Msg::Over(Some(Over::Add)));
     t.picture("add");
     let _ = t.app.update(Msg::Add("w".into()));
@@ -94,7 +110,14 @@ fn the_window_from_start_to_end() {
     let page = t.app.stage.as_ref().unwrap().page;
     let _ = t.app.update(Msg::Item(Side::Stage, draw::Msg::Slide("dpi".into(), 3200.0)));
     let _ = t.app.update(Msg::Item(Side::Stage, draw::Msg::Release("dpi".into())));
+    t.stage(StageMsg::Custom);
+    t.picture("stage-customize");
+    assert!(t.app.stage.as_ref().unwrap().items.iter().any(|i| i.id == "ai"));
+    let _ = t.app.update(Msg::Item(Side::Stage, draw::Msg::Did("ai".into(), Event::Pick("copy".into()))));
+    assert_eq!(t.app.toast.as_ref().unwrap().text, "Copied. Paste it to your AI assistant.");
+    t.app.toast = None;
     t.stage(StageMsg::Tab("b".into()));
+    assert!(!t.app.stage.as_ref().unwrap().custom, "a tab leads back to the settings");
     t.picture("stage-notice");
     t.stage(StageMsg::Step(1));
     t.picture("stage-next");
@@ -102,6 +125,9 @@ fn the_window_from_start_to_end() {
     let _ = t.app.update(Msg::Dark);
     t.size(760.0, 900.0);
     t.picture("stage-small");
+    t.stage(StageMsg::Custom);
+    t.picture("stage-small-customize");
+    t.stage(StageMsg::Custom);
     t.size(1240.0, 820.0);
     t.stage(StageMsg::Close);
     t.settle();

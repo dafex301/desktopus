@@ -89,7 +89,7 @@ of your devices are among them. What you changed inside a device, in OBS or in E
 
 1. **Connect it.** Desktopus shows what it recognises. A VIA keyboard only needs its key layout file.
 2. **Make a device file** when it is a relative of a device we know. It is plain data, no code: [Adding a device](docs/adding-a-device.md).
-   An AI assistant can write it with you, and also [make the 3D model from your photos](docs/adding-a-3d-model.md).
+   In the app, **Copy for your AI** gives your AI assistant all it needs to try it on your computer, without this repository. It can also [make the 3D model from your photos](docs/adding-a-3d-model.md).
 3. **Share it** (from version 0.1.1). Open the device and choose **Share this device as a file**. You get one `.desktopus.json` in your Downloads folder, with
    the device and its 3D model inside. Send it to anyone, post it anywhere.
 4. **Others open it** under **Add device > Open a shared file**, and it works. No pull request, no account, no waiting for a new version.

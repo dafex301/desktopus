@@ -20,6 +20,8 @@ pub enum Do {
     Open(Vec<u8>),
     /// Slow: `store.remove_model` with this id, then dress all devices again.
     Remove(String),
+    /// Slow: `store.remove_definition` with this id, then list the devices again.
+    Forget(String),
     /// Look for a new version, or use the one that was found: see `About::act`.
     Update,
     /// Look for new versions by itself, or not: `set_auto` was called already.
@@ -66,12 +68,13 @@ pub fn mode(memory: &Memory) -> Option<bool> { match memory.get("theme").as_str(
 pub fn set_mode(memory: &Memory, dark: Option<bool>) { memory.set("theme", dark.map(|d| if d { "dark" } else { "light" })); }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Settings { pub start: bool, pub alerts: bool, /** Id and kind of the user's own 3D models. */ pub models: Vec<(String, String)>, pub about: About }
+pub struct Settings { pub start: bool, pub alerts: bool, /** Id and kind of the user's own 3D models. */ pub models: Vec<(String, String)>, /** Id and name of the device files the user added. */ pub files: Vec<(String, String)>, pub about: About }
 impl Settings {
     /// Slow: only on a thread.
     pub fn load(services: &Services) -> Self {
         let models = share::own_models(services).into_iter().map(|(id, m)| (id, m["kind"].as_str().unwrap_or_default().to_string())).collect();
-        Self { start: startup::on(), alerts: battery::alerts(), models, about: About::default() }
+        let files = services.engine().store.own_definitions().into_iter().map(|d| (d.id, d.name)).collect();
+        Self { start: startup::on(), alerts: battery::alerts(), models, files, about: About::default() }
     }
     /// `shown` are the devices on the grid.
     pub fn items(&self, memory: &Memory, shown: &[&Device]) -> Vec<Item> {
@@ -90,6 +93,7 @@ impl Settings {
             if let Kind::Select { items, .. } = &mut row.kind { items.push(Item::actions(format!("drop-{id}"), "", vec![item::action("drop", "Remove this model")])); }
             out.push(row);
         }
+        for (id, name) in &self.files { out.push(Item::actions(format!("file-{id}"), name, vec![item::action("drop", "Remove this file")]).note("A device file you added.")); }
         let a = &self.about;
         out.push(Item::text("version", "Desktopus", &a.version).note(&a.line));
         let mut buttons = vec![item::action("news", "What's new")];
@@ -121,6 +125,7 @@ impl Settings {
                 _ => { self.about.sure = what == "ask"; Do::Nothing }
             },
             (id, Event::Pick(device)) => {
+                if let Some(file) = id.strip_prefix("file-") { return Do::Forget(file.into()); }
                 if let Some(model) = id.strip_prefix("drop-") { share::unname(memory, model); return Do::Remove(model.into()); }
                 let Some(model) = id.strip_prefix("model-") else { return Do::Nothing };
                 share::unname(memory, model);

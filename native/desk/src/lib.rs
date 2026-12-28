@@ -28,6 +28,16 @@ pub fn no_raw_input() {
     }
 }
 
+/// A program with windows has no terminal of its own on Windows. This one writes into the terminal it was started from,
+/// unless its words go to a file or another program anyway.
+pub fn terminal() {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_OUTPUT_HANDLE};
+        if GetStdHandle(STD_OUTPUT_HANDLE).is_null() { AttachConsole(ATTACH_PARENT_PROCESS); }
+    }
+}
+
 /// Gives memory that was used and is free again back to Windows, which otherwise leaves it with the program.
 pub fn tidy() {
     #[cfg(windows)]
@@ -69,9 +79,11 @@ fn said(program: &str, args: &[&str]) -> String {
     std::process::Command::new(program).args(args).output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
 }
 
+/// How to get more out of a device, on our website.
+pub const GUIDE: &str = "https://dafex301.github.io/desktopus/customize/";
 /// Opens a page of the project in the user's browser. Only addresses that are written in the program or start like ours.
 pub fn visit(page: &str) -> Result<()> {
-    if !page.starts_with("https://github.com/dafex301/desktopus") || page.chars().any(|c| c.is_whitespace() || c.is_control() || c == '"') { return Err("This is not a page of Desktopus".into()); }
+    if !["https://github.com/dafex301/desktopus", GUIDE].iter().any(|ours| page.starts_with(ours)) || page.chars().any(|c| c.is_whitespace() || c.is_control() || c == '"') { return Err("This is not a page of Desktopus".into()); }
     open(page.as_ref())
 }
 /// Shows a folder of the program, or the folder a file lies in with the file picked.

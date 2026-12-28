@@ -10,6 +10,8 @@ mod stage;
 use kit::iced;
 
 fn main() -> iced::Result {
+    // `Desktopus scan` and the like: answers in the terminal, also while the app runs. No window.
+    if let Some(words) = desktopus_core::cli::words() { desk::terminal(); std::process::exit(desktopus_core::cli::answer(&words)); }
     // After an update the old copy may need a moment to end.
     update::wait_for_old();
     let hidden = desk::startup::hidden();

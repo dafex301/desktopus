@@ -4,9 +4,11 @@ use super::sim;
 use crate::session::pretend;
 use desktopus_core::families::bitdo_input::Input;
 use desktopus_core::model::*;
+use desktopus_core::scan::Status;
 use desktopus_core::store::built_in;
 use kit::draw::State;
 use kit::preview::{Desk, panel, save};
+use kit::page::Ask;
 use kit::{Device, Event, Page};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -140,4 +142,22 @@ fn settings_by_group() {
         assert_eq!(one.lock().diff().len(), 1 + keys.len());
         shoot(p, "groups", "#50565F");
     });
+}
+
+#[test]
+fn a_device_that_is_not_available_yet_offers_the_text_for_an_assistant() {
+    for (status, kind, name, offered) in [(Status::Unknown, "mouse", "new", true), (Status::NeedsLayout, "keyboard", "layout", true), (Status::Unknown, "none", "other", false), (Status::Ready, "mouse", "ready", false)] {
+        let services = sim::nothing();
+        let mut d = found(kind);
+        (d.status, d.definition, d.name) = (status, None, "Fast Mouse 3".into());
+        let (hub, _one) = pretend(&services, d, None, None);
+        let mut desk = Desk::new(services);
+        let mut page = desk.with(true, |cx| crate::page::open(&hub, &Device { id: "1:2".into(), ..Default::default() }, cx));
+        let shown = page.tabs().iter().any(|t| page.items(t.id).iter().any(|i| i.id == "ai"));
+        assert_eq!(shown, offered, "{name}");
+        if !offered { continue; }
+        shoot(&*page, &format!("ai-{name}"), "#6E94DB");
+        desk.event(&mut *page, "ai", Event::Pick("copy".into()));
+        assert!(desk.asks.iter().any(|a| matches!(a, Ask::Copy(t) if t.contains("Fast Mouse 3") && t.contains("guide"))));
+    }
 }

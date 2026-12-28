@@ -1,5 +1,5 @@
 //! Sharing a device as a file, and opening one. Nothing here reaches a real device or the user's own folder.
-use desk::share::{Models, chain, choices, name_key, open_file, pack, share, unpack};
+use desk::share::{Models, chain, choices, name_key, open_file, pack, question, share, unpack};
 use desktopus_core::{engine::Engine, hid::{Bus, Channel, Interface}, store::Store};
 use kit::{Device, Result, Services, store::Memory};
 use serde_json::{Value, json};
@@ -85,7 +85,7 @@ fn a_file_goes_out_on_one_desk_and_into_another() {
     assert!(share(&here, &files, &Device { definition: Some("perihub-x".into()), ..device.clone() }, None, &files.home).unwrap_err().contains("report"));
 
     let (there, own) = desk("in");
-    let opened = open_file(&there, &own, &text).unwrap();
+    let opened = open_file(&there, &own, &text, false).unwrap();
     assert_eq!(opened.toast(&[&device]), "Added Ignix F7");
     assert_eq!(opened.toast(&[]), "Added Ignix F7. It appears when you connect it.");
     assert!(!own.home.join("models").exists() && !own.home.join("devices").exists(), "the app has all of it already");
@@ -96,12 +96,12 @@ fn a_file_goes_out_on_one_desk_and_into_another() {
 fn a_shared_model_waits_for_its_device_and_replaces_nothing() {
     let (services, files) = desk("models");
     let file = |size: f64| json!({ "desktopus": 1, "name": "My Mouse", "kind": "mouse", "models": [{ "id": "my-mouse", "kind": "mouse", "size": size }] }).to_string();
-    open_file(&services, &files, file(1.0).as_bytes()).unwrap();
+    open_file(&services, &files, file(1.0).as_bytes(), false).unwrap();
     assert_eq!(choices(&services.memory, "models:name")["mouse:my mouse"], "my-mouse");
-    open_file(&services, &files, file(1.0).replace("1.0", "1").as_bytes()).unwrap();
-    assert_eq!(open_file(&services, &files, file(2.0).as_bytes()).unwrap_err(), "You already have another 3D model called my-mouse. Remove it in the settings first.");
+    open_file(&services, &files, file(1.0).replace("1.0", "1").as_bytes(), false).unwrap();
+    assert_eq!(open_file(&services, &files, file(2.0).as_bytes(), false).unwrap_err(), "You already have another 3D model called my-mouse. Remove it in the settings first.");
     // On its own it is the user's work on that very model.
-    let opened = open_file(&services, &files, br#"{"id":"my-mouse","kind":"mouse","size":3}"#).unwrap();
+    let opened = open_file(&services, &files, br#"{"id":"my-mouse","kind":"mouse","size":3}"#, false).unwrap();
     assert_eq!(opened.toast(&[]), "Model added. Choose its device in the settings.");
     assert_eq!(desk::share::own_models(&services), BTreeMap::from([("my-mouse".into(), json!({ "id": "my-mouse", "kind": "mouse", "size": 3 }))]));
 }
@@ -109,13 +109,30 @@ fn a_shared_model_waits_for_its_device_and_replaces_nothing() {
 #[test]
 fn nothing_is_kept_of_a_bad_file() {
     let (services, files) = desk("bad");
-    let bad = |models: Value, definition: Value| open_file(&services, &files, json!({ "desktopus": 1, "name": "x", "kind": "mouse", "models": models, "definition": definition }).to_string().as_bytes()).unwrap_err();
+    let bad = |models: Value, definition: Value| open_file(&services, &files, json!({ "desktopus": 1, "name": "x", "kind": "mouse", "models": models, "definition": definition }).to_string().as_bytes(), false).unwrap_err();
     let good = json!({ "id": "new", "kind": "mouse" });
     assert_eq!(bad(json!([good, {}]), Value::Null), "Its 3D model cannot be used: id is missing");
     assert!(bad(json!([{ "id": "new", "kind": "mic" }]), Value::Null).contains("not a mouse"));
     assert!(bad(json!([{ "id": "new", "kind": "mouse", "extends": "gone" }]), Value::Null).contains("gone"));
     bad(json!([good]), json!({ "schema": 1 }));
-    assert!(open_file(&services, &files, &[b' '; 1_500_001]).unwrap_err().contains("too large"));
+    assert!(open_file(&services, &files, &[b' '; 1_500_001], false).unwrap_err().contains("too large"));
     assert!(!files.home.join("models").exists() && !files.home.join("devices").exists());
     assert!(services.memory.get("models:name").is_null());
+}
+
+#[test]
+fn a_known_device_is_replaced_only_after_a_question() {
+    let (services, files) = desk("which");
+    let mut other = read("core/devices/vortexseries-ignix-f7.json");
+    (other["id"], other["name"]) = ("stranger".into(), "Better F7".into());
+    let file = pack("Better F7", "mouse", Some(&other), &[]).unwrap();
+    let q = question(&services, file.as_bytes()).unwrap();
+    assert_eq!((q.name.as_str(), q.here.as_str(), q.own), ("Better F7", "Ignix F7", false));
+    assert!(open_file(&services, &files, file.as_bytes(), false).unwrap_err().contains("already have Ignix F7"));
+    assert!(services.engine().store.own_definitions().is_empty());
+    open_file(&services, &files, file.as_bytes(), true).unwrap();
+    assert_eq!(services.engine().store.own_definitions()[0].name, "Better F7");
+    assert_eq!(question(&services, file.as_bytes()), None, "it is here now");
+    // The app's own file, a bad one and a model need no question.
+    for text in [r#"{"id":"m","kind":"mouse"}"#, "{", "[]"] { assert_eq!(question(&services, text.as_bytes()), None); }
 }

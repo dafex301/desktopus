@@ -405,7 +405,7 @@ fn another_mouse_on_the_same_receiver_gets_nothing() {
     refused("Another device is connected here now");
     let mut other = e.definition("vortexseries-ignix-f7").unwrap();
     other.id = "test-mouse".into();
-    other.matches[0].model_byte = Some(77);
+    other.matches.iter_mut().for_each(|m| m.model_byte = Some(77));
     e.store.import(&serde_json::to_string(&other).unwrap()).unwrap();
     refused("Another device is connected here now");
     e.apply_to(MOUSE, Some("test-mouse"), &change(250), true).unwrap();

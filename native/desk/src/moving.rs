@@ -195,6 +195,8 @@ pub fn open(services: &Services, models: &dyn Models, bytes: &[u8]) -> Result<Op
         match mine.iter().find(|m| m.id == d.id) {
             Some(m) if m == d => {}
             Some(m) => out.kept.push(m.name.clone()),
+            // Taking the place of another one is asked about when a device file is opened on its own.
+            None if !store.clash(d).is_empty() => out.kept.push(d.name.clone()),
             None => { store.import(&json!(d).to_string())?; out.added += usize::from(store.home().join("devices").join(format!("{}.json", d.id)).exists()); }
         }
     }
