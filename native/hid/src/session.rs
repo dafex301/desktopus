@@ -43,7 +43,7 @@ pub struct Ui {
 }
 
 /// What a page has to do after it let go of the session.
-pub enum Want { Read, Macros, Active, Report, Import(String), Tab(&'static str), Item(String) }
+pub enum Want { Read, Macros, Active, Report, /** The text for an AI assistant. */ Copy, Import(String), Tab(&'static str), Item(String) }
 /// What a session tells its pages.
 pub enum Note { Changed, Toast(String), Refresh }
 pub struct View { pub id: u64, pub post: Post, pub open: bool, /** A `Changed` is on its way. */ pub told: Arc<AtomicBool> }
@@ -96,8 +96,10 @@ impl Session {
     pub fn recall(&self, what: &str) -> Value { self.services.memory.get(&self.memory_key(what)) }
     pub fn keep(&self, what: &str, value: Value) { self.services.memory.set(&self.memory_key(what), value); }
     fn memory_key(&self, what: &str) -> String { format!("{what}:{}", self.d.definition.as_deref().unwrap_or("undefined")) }
-    pub fn allowed(&self) -> bool { self.recall("untested") == "yes" }
-    pub fn allow(&self, on: bool) { self.keep("untested", (if on { "yes" } else { "no" }).into()); }
+    /// For a file the user added, the agreement is for what is in it now. The program for AI assistants asks `Store::agreed`.
+    fn word(&self) -> &str { self.d.own.as_deref().unwrap_or("yes") }
+    pub fn allowed(&self) -> bool { self.recall("untested") == self.word() }
+    pub fn allow(&self, on: bool) { self.keep("untested", (if on { self.word() } else { "no" }).into()); }
     pub fn can(&self, f: Feature) -> bool {
         self.state.as_ref().is_some_and(|s| !s.locked.contains(&f)) && self.writable() && (self.allowed() || (self.d.write_tested && !self.d.untried.contains(&f)))
     }
@@ -246,10 +248,11 @@ impl One {
                 d.definition = text("definition").or(d.definition);
                 (d.read_tested, d.write_tested) = (l["read_tested"] == true, l["write_tested"] == true);
                 d.untried = serde_json::from_value(l["untried"].clone()).unwrap_or_default();
+                d.own = text("own");
                 usual = l["status"] == "ready";
             }
         } else if d.definition.is_some() {
-            last[&d.key] = json!({ "name": d.name, "vendor": d.vendor, "kind": d.kind, "status": d.status, "definition": d.definition, "read_tested": d.read_tested, "write_tested": d.write_tested, "untried": d.untried });
+            last[&d.key] = json!({ "name": d.name, "vendor": d.vendor, "kind": d.kind, "status": d.status, "definition": d.definition, "read_tested": d.read_tested, "write_tested": d.write_tested, "untried": d.untried, "own": d.own });
             memory.set("hid:last", last);
         }
         let about = d.definition.as_deref().and_then(|id| engine.definition(id));
@@ -259,7 +262,7 @@ impl One {
         names.splice(0..0, usual_names);
 
         let mut s = self.lock();
-        let other = d.definition != s.d.definition;
+        let other = (&d.definition, &d.own) != (&s.d.definition, &s.d.own);
         (s.d, s.usual, s.about, s.names) = (d, usual, about, names);
         if other {
             // It must not get what was meant for the one before.

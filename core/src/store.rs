@@ -1,5 +1,6 @@
 //! Files on disk: imported device definitions, 3D models and backups.
 use crate::definition::{self, Definition, Family, Kind};
+use crate::families::perihub;
 use crate::model::DeviceState;
 use crate::monitor::{scenes::Scene, Stored};
 use crate::Result;
@@ -288,7 +289,7 @@ impl Store {
         let (mut defs, mut problems) = (vec![], vec![]);
         for path in json_files(&self.home.join("devices")) {
             match fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| definition::import(&t)) {
-                Ok(d) => defs.push(d),
+                Ok(d) => defs.push(Definition { own: true, ..d }),
                 Err(e) => problems.push(format!("{}: {e}", path.file_name().unwrap_or_default().to_string_lossy())),
             }
         }
@@ -300,8 +301,35 @@ impl Store {
         (defs, problems)
     }
 
+    /// What a device file would take the place of: a file with its id, or one for the same device. Nothing when it is here already.
+    pub fn clash(&self, def: &Definition) -> Vec<Definition> {
+        let same = |d: &Definition| Definition { support: Default::default(), own: false, ..d.clone() } == *def;
+        let known = self.definitions().0;
+        if known.iter().any(same) {
+            return vec![];
+        }
+        let theirs = def.matches.iter().filter_map(|m| perihub::definition(&format!("perihub-{}-{}", m.vid.to_lowercase(), m.pid.to_lowercase())));
+        known.into_iter().chain(theirs.filter(|d| d.support.read_tested)).filter(|d| d.id == def.id || d.meets(def)).collect()
+    }
+
+    /// Adds a device file. Refuses one that would take the place of another: that is for the user to say, see `import_over`.
     pub fn import(&self, text: &str) -> Result<Definition> {
+        match &self.clash(&definition::import(text)?)[..] {
+            [] => self.import_over(text),
+            [d, ..] => Err(format!("You already have {}. Open this file under Add device to choose between the two.", d.name)),
+        }
+    }
+
+    /// The same after the user agreed. What the user had before is moved to the folder `replaced`.
+    pub fn import_over(&self, text: &str) -> Result<Definition> {
         let def = definition::import(text)?;
+        for old in self.clash(&def).iter().filter(|d| d.own) {
+            let text = serde_json::to_string_pretty(old).map_err(|e| e.to_string())?;
+            let aside = self.home.join("replaced");
+            fs::create_dir_all(&aside).map_err(|e| e.to_string())?;
+            save_new(&aside, &old.id, ".json", &text)?;
+            self.remove_definition(&old.id)?;
+        }
         // The app already has this very device: a copy would only hide what was tested on it.
         if let Some(own) = built_in().into_iter().find(|d| Definition { support: Default::default(), ..d.clone() } == def) {
             return Ok(own);
@@ -309,6 +337,24 @@ impl Store {
         // The id is limited to a-z, 0-9 and dashes, so it is a safe file name.
         write(&self.home.join("devices").join(format!("{}.json", def.id)), &def)?;
         Ok(def)
+    }
+
+    /// Takes away a file the user added. What the app itself knows about the device counts again.
+    pub fn remove_definition(&self, id: &str) -> Result<()> {
+        check_id(id)?;
+        // Its file can have another name when the user put it there by hand.
+        let named = |p: &PathBuf| fs::read_to_string(p).ok().and_then(|t| definition::import(&t).ok()).is_some_and(|d| d.id == id);
+        for path in json_files(&self.home.join("devices")).iter().filter(|p| named(p)) {
+            let _ = fs::remove_file(self.home.join("good/devices").join(path.file_name().unwrap_or_default()));
+            fs::remove_file(path).map_err(|e| format!("Could not remove {id}: {e}"))?;
+        }
+        Ok(())
+    }
+
+    /// Whether the user pressed Allow in the app for what nobody has tried on this device. `own` is the mark of a file they added.
+    pub fn agreed(&self, definition: &str, own: Option<&str>) -> bool {
+        let kept = fs::read(self.home.join("window.json")).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+        kept.is_some_and(|m| m[format!("untested:{definition}")] == own.unwrap_or("yes"))
     }
 
     /// The user's own 3D models. Files that could not have been saved here are skipped.
@@ -621,8 +667,69 @@ mod tests {
         assert!(!store.home().join("devices").exists());
         let mut other = own.clone();
         other.name = "Another".into();
-        assert!(!store.import(&serde_json::to_string(&other).unwrap()).unwrap().support.read_tested);
+        assert!(!store.import_over(&serde_json::to_string(&other).unwrap()).unwrap().support.read_tested);
         assert!(store.home().join("devices/wobkey-rainy-75.json").exists());
+    }
+
+    #[test]
+    fn a_file_takes_no_place_without_a_yes() {
+        let store = Store::new(folder("clash"));
+        let text = |d: &Definition| serde_json::to_string(d).unwrap();
+        let rainy = built_in().into_iter().find(|d| d.id == "wobkey-rainy-75").unwrap();
+        let same_id = Definition { name: "Faster".into(), ..rainy.clone() };
+        let same_device = Definition { id: "other".into(), name: "Other".into(), ..rainy.clone() };
+        for d in [&same_id, &same_device] {
+            assert!(store.import(&text(d)).unwrap_err().contains("already have"), "{}", d.id);
+        }
+        assert!(store.own_definitions().is_empty());
+        store.import_over(&text(&same_device)).unwrap();
+        store.import(&text(&same_device)).expect("the same file again changes nothing");
+        // The one before is kept aside, and only one of them counts.
+        store.import_over(&text(&same_id)).unwrap();
+        assert_eq!(store.own_definitions().iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["Faster"]);
+        assert!(store.home().join("replaced/other.json").exists());
+        store.remove_definition("wobkey-rainy-75").unwrap();
+        let now = store.definitions().0.into_iter().find(|d| d.id == "wobkey-rainy-75").unwrap();
+        assert_eq!(now, rainy, "back to what the app knows");
+        assert!(store.remove_definition("../window").is_err());
+        // One nobody else is meant by comes in as before.
+        let mut free = Definition { id: "free".into(), ..rainy };
+        for m in &mut free.matches { m.vid = "fff1".into(); }
+        store.import(&text(&free)).unwrap();
+    }
+
+    #[test]
+    fn a_file_says_only_plain_text_and_only_what_one_product_needs() {
+        let good = serde_json::to_value(built_in().into_iter().find(|d| d.id == "wobkey-rainy-75").unwrap()).unwrap();
+        definition::import(&good.to_string()).unwrap();
+        let bad = |at: &str, v: serde_json::Value| {
+            let mut d = good.clone();
+            *d.pointer_mut(at).unwrap_or_else(|| panic!("{at}")) = v;
+            definition::import(&d.to_string()).expect_err(at)
+        };
+        for text in ["a\nb", "a\u{1b}[2J", "a\u{202e}b", "a\u{200b}b", "<img>", "a|b", "`x`", "see https://example.com"] {
+            for at in ["/name", "/vendor", "/notes", "/keyboard/special_keys/0/name", "/keyboard/lighting/hint", "/keyboard/lighting/effects/0"] {
+                assert!(bad(at, text.into()).contains("plain text"), "{at} {text:?}");
+            }
+        }
+        assert!(bad("/credits", vec!["javascript://x"].into()).contains("plain text"));
+        assert!(bad("/notes", "x".repeat(401).into()).contains("400"));
+        assert!(bad("/match", vec![good["match"][0].clone(); 41].into()).contains("40"));
+        assert!(bad("/keyboard/keys", vec![good["keyboard"]["keys"][0].clone(); 2049].into()).contains("more keys"));
+    }
+
+    #[test]
+    fn an_agreement_is_for_one_file_only() {
+        let store = Store::new(folder("agreed"));
+        let d = built_in().into_iter().find(|d| d.id == "wobkey-rainy-75").unwrap();
+        let mark = d.mark();
+        assert!(!store.agreed(&d.id, None));
+        put(store.home(), "window.json", "{\"untested:wobkey-rainy-75\": \"yes\"}");
+        assert!(store.agreed(&d.id, None) && !store.agreed(&d.id, Some(&mark)));
+        put(store.home(), "window.json", &format!("{{\"untested:wobkey-rainy-75\": \"{mark}\"}}"));
+        assert!(!store.agreed(&d.id, None) && store.agreed(&d.id, Some(&mark)));
+        assert_eq!(Definition { name: "New".into(), ..d.clone() }.mark(), mark, "a name is no reason to ask again");
+        assert_ne!(Definition { family: Family::DetectOnly, ..d }.mark(), mark);
     }
 
     #[test]

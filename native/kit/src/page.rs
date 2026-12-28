@@ -187,7 +187,7 @@ impl Post {
 
 /// What a page asks the window for.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Ask { Toast(String), Refresh, Tab(String), Pick(String), Shake }
+pub enum Ask { Toast(String), /** Puts this on the clipboard. */ Copy(String), Refresh, Tab(String), Pick(String), Shake }
 
 pub struct Cx<'a> { pub quick: bool, pub services: &'a Arc<Services>, pub post: Post, pub asks: Vec<Ask> }
 impl<'a> Cx<'a> {
@@ -205,6 +205,7 @@ impl<'a> Cx<'a> {
     pub fn after<T: Any + Send>(&self, wait: Duration, data: T) { self.post.after(wait, data); }
     /// One sentence at the bottom of the window.
     pub fn toast(&mut self, text: impl Into<String>) { self.asks.push(Ask::Toast(text.into())); }
+    pub fn copy(&mut self, text: impl Into<String>) { self.asks.push(Ask::Copy(text.into())); }
     /// Lists all devices again.
     pub fn refresh(&mut self) { self.asks.push(Ask::Refresh); }
     pub fn go_tab(&mut self, id: impl Into<String>) { self.asks.push(Ask::Tab(id.into())); }

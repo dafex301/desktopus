@@ -79,6 +79,22 @@ fn the_window_from_start_to_end() {
     t.picture("home-dark");
     let _ = t.app.update(Msg::Over(Some(Over::Settings)));
     t.picture("settings");
+    // A file for a device the app knows waits for a word, and can be taken away again.
+    let mut f: serde_json::Value = serde_json::from_str(include_str!("../../../../core/devices/vortexseries-ignix-f7.json")).unwrap();
+    (f["id"], f["name"]) = ("better-f7".into(), "Better F7".into());
+    let own = |a: &App| a.services.engine().store.own_definitions().len();
+    let until = |t: &mut Test, done: &dyn Fn(&App) -> bool| for _ in 0..500 { t.settle(); if done(&t.app) { return; } std::thread::sleep(Duration::from_millis(10)); };
+    let _ = t.app.settings_event("device", Event::File("f.json".into(), f.to_string().into_bytes()));
+    until(&mut t, &|a| a.over == Some(Over::Which));
+    t.picture("which");
+    assert_eq!(own(&t.app), 0, "nothing is taken before the answer");
+    let _ = t.app.update(Msg::Use);
+    until(&mut t, &|a| a.settings.files.len() == 1);
+    assert!(own(&t.app) == 1 && t.app.over.is_none());
+    let _ = t.app.settings_event("file-better-f7", Event::Pick("drop".into()));
+    until(&mut t, &|a| a.settings.files.is_empty());
+    assert_eq!(own(&t.app), 0);
+    t.app.toast = None;
     let _ = t.app.update(Msg::Over(Some(Over::Add)));
     t.picture("add");
     let _ = t.app.update(Msg::Add("w".into()));

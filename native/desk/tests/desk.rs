@@ -169,8 +169,9 @@ fn settings_look_right() {
     let memory = Memory::empty();
     memory.set("models:for", json!({ "Ignix F7": "my-mouse" }));
     let mouse = device("mouse", "Ignix F7");
-    let s = Settings { start: true, alerts: true, models: vec![("my-mouse".into(), "mouse".into()), ("my-keyboard".into(), "keyboard".into())], about: desk::settings::About { version: "0.1.1".into(), line: "This is the newest version.".into(), act: "Check again".into(), itself: true, sure: true } };
+    let s = Settings { start: true, alerts: true, models: vec![("my-mouse".into(), "mouse".into()), ("my-keyboard".into(), "keyboard".into())], files: vec![("my-board".into(), "My board".into())], about: desk::settings::About { version: "0.1.1".into(), line: "This is the newest version.".into(), act: "Check again".into(), itself: true, sure: true } };
     let page = Shown(s.items(&memory, &[&mouse]));
+    assert_eq!(s.clone().event(&memory, "file-my-board", kit::Event::Pick("drop".into())), desk::settings::Do::Forget("my-board".into()));
     let help = Shown(page.0.iter().find_map(|i| match &i.kind { kit::item::Kind::Fold { items, .. } => Some(items.clone()), _ => None }).unwrap());
     if Path::new("D:/Project/desktopus-work").exists() { preview::save(Path::new("D:/Project/desktopus-work/shots/desk/help.png"), preview::panel(&help, "all", &Default::default(), "#50565F", true, 640.0)); }
     for dark in [false, true] {

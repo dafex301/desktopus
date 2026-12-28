@@ -85,4 +85,5 @@ cargo test
 | `model3d` | Name of its 3D model in `ui/models`, see [adding-a-3d-model.md](adding-a-3d-model.md). Without it, a plain body |
 | `credits` | Projects whose research the file uses |
 
-Imported files always start as untested, whatever they claim.
+Imported files always start as untested, whatever they claim. A file for a device that is known already is taken only after you
+choose it, and asks for a new Allow. **Settings** lists the files you added and removes them.

@@ -112,9 +112,20 @@ impl Opened {
     }
 }
 
+/// A file is for a device that is known already. The user chooses which of the two counts.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Question { /** What the file calls it. */ pub name: String, /** What is here. */ pub here: String, /** The one here is a file the user added, not a part of the app. */ pub own: bool }
+/// Whether a file needs the user's word before it is opened. A bad file does not: `open_file` says what is wrong. Only on a thread.
+pub fn question(services: &Services, content: &[u8]) -> Option<Question> {
+    let shared = unpack(std::str::from_utf8(content).ok()?).ok()?;
+    let def = desktopus_core::definition::import(&shared.definition?.to_string()).ok()?;
+    let here = services.engine().store.clash(&def).into_iter().next()?;
+    Some(Question { name: def.name, here: here.name, own: here.own })
+}
+
 /// Any file Desktopus can take. Everything is checked before the first part of it is kept. Only on a thread.
-/// Afterwards the window lists the devices again.
-pub fn open_file(services: &Services, models: &dyn Models, content: &[u8]) -> Result<Opened> {
+/// Afterwards the window lists the devices again. `over`: the user has answered the `question` with yes.
+pub fn open_file(services: &Services, models: &dyn Models, content: &[u8], over: bool) -> Result<Opened> {
     if content.len() > MOST { return Err("The file is too large.".into()); }
     let Shared { name, kind, definition, models: files } = unpack(&String::from_utf8_lossy(content))?;
     let id = |m: &Value| m["id"].as_str().unwrap_or_default().to_string();
@@ -130,7 +141,7 @@ pub fn open_file(services: &Services, models: &dyn Models, content: &[u8]) -> Re
         fresh.push((id, m));
     }
     let engine = services.engine();
-    let def = definition.map(|d| engine.store.import(&d.to_string())).transpose()?;
+    let def = definition.map(|d| if over { engine.store.import_over(&d.to_string()) } else { engine.store.import(&d.to_string()) }).transpose()?;
     for (id, m) in fresh { engine.store.save_model(&id, &m.to_string())?; }
     if let (Some(first), Some(name)) = (files.first(), &name) && def.as_ref().and_then(|d| d.model3d.clone()) != Some(id(first)) {
         let mut named = choices(&services.memory, "models:name");

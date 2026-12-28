@@ -28,6 +28,16 @@ pub fn no_raw_input() {
     }
 }
 
+/// A program with windows has no terminal of its own on Windows. This one writes into the terminal it was started from,
+/// unless its words go to a file or another program anyway.
+pub fn terminal() {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_OUTPUT_HANDLE};
+        if GetStdHandle(STD_OUTPUT_HANDLE).is_null() { AttachConsole(ATTACH_PARENT_PROCESS); }
+    }
+}
+
 /// Gives memory that was used and is free again back to Windows, which otherwise leaves it with the program.
 pub fn tidy() {
     #[cfg(windows)]

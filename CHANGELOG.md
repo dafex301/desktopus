@@ -3,6 +3,20 @@
 What is new for people who use Desktopus. The entry of a version is also the text the app shows under "What's new", so it holds
 only headings (three #) and bullets. New lines go under "Unreleased", and `node tools/version.mjs 0.2.0` gives them their number.
 
+## Unreleased
+
+### New
+
+- Copy for your AI: a device that is not available yet can be added by your own AI assistant, right on your computer: copy the text, paste it there. It works best for VIA keyboards and relatives of devices Desktopus knows.
+- The program answers commands in a terminal, for example "Desktopus scan". "Desktopus help" lists them.
+- The settings list the device files you added, and remove them.
+
+### Safer
+
+- A file for a device you already have no longer takes its place silently. Desktopus asks which one you want.
+- Allowing changes to an added device counts for that file only. Another file asks again.
+- Device files may hold only plain, short text.
+
 ## 0.1.3 - 2026-12-28
 
 ### Better

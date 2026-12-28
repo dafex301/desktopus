@@ -41,6 +41,9 @@ pub struct Found {
     pub read_tested: bool,
     pub write_tested: bool,
     pub untried: Vec<Feature>,
+    /// For a device file the user added: `Definition::mark`. An agreement to change the device is for this one only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub own: Option<String>,
     pub battery: Option<Battery>,
     /// None when nothing tells a cable from a receiver.
     pub connection: Option<Connection>,
@@ -108,6 +111,7 @@ pub fn part(bus: &dyn Bus, defs: &[Definition], slow: bool) -> Result<Vec<Found>
             read_tested: false,
             write_tested: false,
             untried: vec![],
+            own: None,
             battery,
             connection: Some(Connection::Bluetooth),
             look: None,
@@ -164,6 +168,7 @@ pub fn identify(bus: &dyn Bus, defs: &[Definition], key: &str, list: &[Interface
         read_tested: false,
         write_tested: false,
         untried: vec![],
+        own: None,
         battery: None,
         connection: connection(defs, list),
         look: None,
@@ -219,6 +224,7 @@ pub fn identify(bus: &dyn Bus, defs: &[Definition], key: &str, list: &[Interface
         f.read_tested = def.support.read_tested;
         f.write_tested = def.support.write_tested;
         f.untried = def.support.untried.clone();
+        f.own = def.own.then(|| def.mark());
         f.hint = def.notes.clone();
         if m.shared_id {
             f.hint = format!("{} Other products use the same USB id, so check that the name is right.", f.hint).trim().into();

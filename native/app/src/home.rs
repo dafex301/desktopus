@@ -124,7 +124,7 @@ impl App {
         let mut all: Stack<'_, Msg> = stack![];
         if !self.stage.as_ref().is_some_and(|s| s.covers()) { all = all.push(self.view_home()); }
         if let Some(s) = &self.stage { all = all.push(self.view_stage(s)); }
-        match self.over { Some(Over::Add) => all = all.push(self.view_add()), Some(Over::Settings) => all = all.push(self.view_settings()), Some(Over::News) => all = all.push(self.view_changes()), None => {} }
+        match self.over { Some(Over::Add) => all = all.push(self.view_add()), Some(Over::Settings) => all = all.push(self.view_settings()), Some(Over::News) => all = all.push(self.view_changes()), Some(Over::Which) => all = all.push(self.view_which()), None => {} }
         if let Some(t) = &self.toast { all = all.push(self.view_toast(&t.text, t.offer.as_ref().map(Offer::words))); }
         all.into()
     }
@@ -210,6 +210,15 @@ impl App {
         let plus = container(icon::icon(icon::PLUS, 18.0, t.text)).center(36).style(move |_: &iced::Theme| plate(t.panel, 18.0));
         let all = stack![self.picture(Place::Add, &d.id, t, PICK, 22.0), container(plus).align_right(Fill).padding(12), container(foot).padding(Padding { top: 0.0, right: 16.0, bottom: 12.0, left: 16.0 }).align_bottom(Fill).width(Fill).clip(true)].width(PICK.width).height(PICK.height);
         mouse_area(all).on_press(Msg::Add(d.id.clone())).interaction(mouse::Interaction::Pointer).into()
+    }
+    /// Two files for one device, and the user says which one counts.
+    fn view_which(&self) -> Element<'_, Msg> {
+        let t = self.base();
+        let Some((q, _)) = &self.asking else { return space().into() };
+        let back = if q.own { "The one you have now moves to the folder \"replaced\" beside your settings." } else { "To go back, remove the file in the settings." };
+        let words = format!("This file calls itself {} and is for the same device. If you use it, it takes the place of what you have. {back}\n\nOnly use files from people you trust. Changing anything on the device stays locked until you allow it again.", q.name);
+        let foot = row![option(t, "Keep what I have", true, Some(Msg::Over(None))).padding([13, 22]), option(t, "Use this file", false, Some(Msg::Use)).padding([13, 22])].spacing(8);
+        self.dialog(format!("You already have {}", q.here), 520.0, column![text(words).color(t.muted), foot].spacing(22).into())
     }
     fn view_settings(&self) -> Element<'_, Msg> {
         let t = self.base();
