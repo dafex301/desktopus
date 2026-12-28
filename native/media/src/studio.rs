@@ -429,7 +429,8 @@ impl Page for Microphone {
         vec![if self.info.hardware { input.reset("Restore original level", !self.level.as_ref().is_some_and(|l| l.saved)) } else { input }, Tab::new("effects", "Effects"), Tab::new("obs", "OBS")]
     }
     fn items(&self, tab: &str) -> Vec<Item> { match tab { "input" => self.input_tab(), "effects" => self.effects_tab(), _ => self.obs.items("Put these effects in OBS", None) } }
-    fn quick(&self) -> Vec<Item> { self.level_items() }
+    /// The presets work through OBS, so in the tray there is only what works everywhere.
+    fn quick(&self) -> Vec<Item> { self.level_items().into_iter().filter(|i| i.id == "mute").map(|i| Item { part: None, ..i }).collect() }
     fn event(&mut self, item: &str, e: Event, cx: &mut Cx) {
         match (item, e) {
             ("meter", _) => {

@@ -25,9 +25,9 @@ pub enum Event {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Choice { pub id: String, pub label: String, pub group: String, pub disabled: bool }
-/// A ready-made look: `swatch` holds colours from left to right.
+/// A ready-made look: `swatch` holds colours from left to right. A picture takes their place.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct LookCard { pub id: String, pub label: String, pub note: String, pub swatch: Vec<iced::Color> }
+pub struct LookCard { pub id: String, pub label: String, pub note: String, pub swatch: Vec<iced::Color>, pub picture: Option<iced::widget::image::Handle> }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Action { pub id: String, pub label: String, pub primary: bool, pub disabled: bool, pub pressed: bool }
 
@@ -112,6 +112,16 @@ impl Item {
     }
     pub fn select(id: impl Into<String>, label: impl Into<String>, value: impl Into<String>, options: Vec<Choice>) -> Self {
         Self::new(id, label, Kind::Select { value: value.into(), options, items: vec![] })
+    }
+    /// What the user prepared in the window, one click away in the tray: their own first, then as many ready-made ones
+    /// as fit, and always the one in use.
+    pub fn presets(id: impl Into<String>, label: impl Into<String>, value: impl Into<String>, own: Vec<Choice>, ready: Vec<Choice>) -> Self {
+        const FIT: usize = 9;
+        let value = value.into();
+        let mut all: Vec<Choice> = own.into_iter().chain(ready).collect();
+        if let Some(at) = all.iter().position(|c| c.id == value).filter(|at| *at >= FIT) { let now = all.remove(at); all.insert(FIT - 1, now); }
+        all.truncate(FIT);
+        Self::segmented(id, label, value, all)
     }
     pub fn toggle(id: impl Into<String>, label: impl Into<String>, on: bool) -> Self { Self::new(id, label, Kind::Toggle(on)) }
     pub fn actions(id: impl Into<String>, label: impl Into<String>, list: Vec<Action>) -> Self { Self::new(id, label, Kind::Actions(list)) }

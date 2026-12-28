@@ -3,15 +3,20 @@
 What is new for people who use Desktopus. The entry of a version is also the text the app shows under "What's new", so it holds
 only headings (three #) and bullets. New lines go under "Unreleased", and `node tools/version.mjs 0.2.0` gives them their number.
 
-## 0.1.3 - 2026-12-27
+## 0.1.3 - 2026-12-28
 
 ### Better
 
 - The panel over the tray icon keeps its size when you choose another device. Its settings appear softly, and the button under them stays in place.
 - On a Mac, the panel hangs right under its icon in the menu bar, also on a Retina screen, with round corners.
+- That panel now has no sliders. What you prepared in the window is one click away: lights, scenes, equalizer presets, DPI. Your own come first.
+- The scenes of a monitor show a picture as the monitor would show it, instead of plain colors.
+- While HDR is on, what an AOC monitor locks can no longer be moved. Other monitors lock only what they turn out to keep.
 
 ### Fixed
 
+- Turning HDR on or off no longer says that the monitor does not answer. Desktopus waits until it is back.
+- Brightness, color or an effect now turn a keyboard's light on when it was off. Before, nothing happened.
 - Linux: a package with a known security hole is updated, and gone where there was no update.
 
 ## 0.1.2 - 2026-12-27

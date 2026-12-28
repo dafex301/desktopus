@@ -203,10 +203,12 @@ impl Monitors {
         if info.hdr != on {
             screen.set_hdr(on)?;
         }
-        for _ in 0..40 {
-            let now = self.list()?;
-            if now.iter().any(|i| i.key == key && i.hdr == on) {
-                return Ok(now);
+        // The screen goes dark for some seconds, and may be missing from the list during that time.
+        for _ in 0..120 {
+            if let Ok(now) = self.list() {
+                if now.iter().any(|i| i.key == key && i.hdr == on) {
+                    return Ok(now);
+                }
             }
             std::thread::sleep(self.pause);
         }

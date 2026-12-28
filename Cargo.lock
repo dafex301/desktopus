@@ -4052,6 +4052,7 @@ version = "0.1.3"
 dependencies = [
  "desktopus-core",
  "kit",
+ "png 0.17.16",
  "serde",
  "serde_json",
 ]

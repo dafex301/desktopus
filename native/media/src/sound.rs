@@ -8,7 +8,7 @@ use desktopus_core::store::Store;
 use kit::item::{action, choices, plain};
 use kit::latest::Latest;
 use kit::names::{better, model_of, names, output_kind};
-use kit::{Choice, Cx, Device, Event, Item, Notice, Page, Post, Result, Scene, Source, Tab};
+use kit::{Cx, Device, Event, Item, Notice, Page, Post, Result, Scene, Source, Tab};
 use std::any::Any;
 use std::hash::{BuildHasher, Hasher};
 use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
@@ -422,12 +422,10 @@ impl Page for Speakers {
     }
     fn quick(&self) -> Vec<Item> {
         let (Some(s), Some(o)) = (&self.state, self.output()) else { return vec![] };
-        if s.folder.is_none() || !ours(s) { return vec![self.volume(o), Item::toggle("mute", "Mute", o.muted)]; }
+        if s.folder.is_none() || !ours(s) { return vec![Item::toggle("mute", "Mute", o.muted)]; }
         let now = self.current().filter(|_| self.tuning.on).map_or("", |c| &c.name);
-        let mut all = if now.is_empty() { choices([("", if self.tuning.on { "Your own sound" } else { "Off" })]) } else { vec![] };
-        all.extend(choices(s.ready_made.iter().map(|p| (&*p.name, &*p.name))));
-        all.extend(s.settings.presets.iter().map(|p| Choice { id: p.name.clone(), label: p.name.clone(), group: "Yours".into(), disabled: false }));
-        vec![self.volume(o), Item::select("preset", "Equalizer", now, all)]
+        let list = |all: &[Preset]| choices(all.iter().map(|p| (&*p.name, &*p.name)));
+        vec![Item::presets("preset", "Equalizer", now, list(&s.settings.presets), list(&s.ready_made)), Item::toggle("mute", "Mute", o.muted)]
     }
     fn event(&mut self, item: &str, e: Event, cx: &mut Cx) {
         // A number that is being typed keeps its letters until something else happens.

@@ -169,6 +169,13 @@ impl Page for Open {
         }
     }
     fn quick(&self) -> Vec<Item> { quick(&self.one.lock()).into_iter().map(|r| r.item).collect() }
+    fn quick_notice(&self) -> Option<String> {
+        let s = self.one.lock();
+        let quick = quick(&s);
+        // What was never tried matters here only when it closes something that is shown.
+        let open = !quick.is_empty() && quick.iter().all(|r| !r.item.disabled);
+        notice(&s).filter(|n| !(open && n.action.as_deref() == Some("Allow"))).map(|n| n.text)
+    }
     fn notice(&self, _: &str) -> Option<Notice> { notice(&self.one.lock()) }
     fn agree(&mut self, _: &str, cx: &mut Cx) {
         let Some(action) = self.notice("").and_then(|n| n.action) else { return };

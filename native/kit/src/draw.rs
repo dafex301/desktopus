@@ -256,13 +256,16 @@ fn item(t: Theme, i: &Item, st: &State, width: f32) -> El {
                 let mut r = row![].spacing(8);
                 // All three as high as the one with the most lines.
                 let lines = |s: &str, k: f32| if s.is_empty() { 0.0 } else { (wide(s) * k / ((width - 16.0) / 3.0 - 16.0)).ceil() };
-                let high = three.iter().map(|o| 72.0 + lines(&o.label, 1.0) * 18.75 + lines(&o.note, 0.93) * 17.5).fold(0.0, f32::max).ceil();
+                // A picture is as wide as its card and keeps its shape, three by two.
+                let top = |o: &crate::LookCard| if o.picture.is_some() { (((width - 16.0) / 3.0 - 16.0) / 1.5).round() } else { 44.0 };
+                let high = three.iter().map(|o| 28.0 + top(o) + lines(&o.label, 1.0) * 18.75 + lines(&o.note, 0.93) * 17.5).fold(0.0, f32::max).ceil();
                 for o in three {
                     let on = o.id == *v;
                     let n = o.swatch.len().max(1);
                     let mut stripes = row![].height(44);
                     for (k, c) in o.swatch.iter().enumerate() { let (c, r) = (*c, Radius { top_left: if k == 0 { 10.0 } else { 0.0 }, bottom_left: if k == 0 { 10.0 } else { 0.0 }, top_right: if k + 1 == n { 10.0 } else { 0.0 }, bottom_right: if k + 1 == n { 10.0 } else { 0.0 } }); stripes = stripes.push(container(space().height(44)).width(Fill).style(move |_: &iced::Theme| plate(c, r))); }
-                    let mut c = column![stripes, space().height(8), text(o.label.clone()).size(15).font(SEMI).line_height(1.25)];
+                    let show: El = match &o.picture { Some(p) => widget::image(p.clone()).width(Fill).height(top(o)).content_fit(iced::ContentFit::Fill).opacity(if i.disabled { 0.5_f32 } else { 1.0 }).into(), None => stripes.into() };
+                    let mut c = column![show, space().height(8), text(o.label.clone()).size(15).font(SEMI).line_height(1.25)];
                     if !o.note.is_empty() { c = c.push(text(o.note.clone()).size(14).line_height(1.25).color(if on { t.on_accent } else { t.muted })); }
                     let off = i.disabled;
                     r = r.push(button(c).width(FillPortion(1)).height(high).padding(Padding { top: 8.0, right: 8.0, bottom: 11.0, left: 8.0 }).on_press_maybe((!off).then(|| Msg::Did(id.clone(), Event::Pick(o.id.clone())))).style(move |_: &iced::Theme, _| paint(if on { t.accent } else { t.surface }, if on { t.on_accent } else { t.text }, 16.0, off)));

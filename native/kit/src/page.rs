@@ -139,8 +139,10 @@ pub trait Page {
     fn event(&mut self, item: &str, event: Event, cx: &mut Cx);
     /// Something from `cx.work`, `cx.after` or `cx.post` arrived.
     fn receive(&mut self, data: Box<dyn Any + Send>, cx: &mut Cx);
-    /// At most two, for the tray.
+    /// At most two, for the tray: things to choose with one click, no sliders.
     fn quick(&self) -> Vec<Item> { vec![] }
+    /// Why something in the tray is missing or cannot be used.
+    fn quick_notice(&self) -> Option<String> { self.notice("").map(|n| n.text) }
     fn notice(&self, _tab: &str) -> Option<Notice> { None }
     /// The button of the notice.
     fn agree(&mut self, _tab: &str, _cx: &mut Cx) {}

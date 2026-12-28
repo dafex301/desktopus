@@ -110,7 +110,7 @@ impl App {
         if self.panel.page != Some(page) { return Task::none(); }
         let Some(p) = self.clients.get(&page).map(|c| &c.page) else { return Task::none() };
         // Without the reason, a setting that cannot be used yet would be a riddle.
-        self.panel.items = p.notice("").map(|n| Item::sentence("notice", n.text)).into_iter().chain(p.quick().into_iter().take(2)).collect();
+        self.panel.items = p.quick_notice().map(|n| Item::sentence("notice", n)).into_iter().chain(p.quick().into_iter().take(2)).collect();
         Task::none()
     }
     /// The settings of the chosen device are still appearing.

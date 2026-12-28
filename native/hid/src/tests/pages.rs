@@ -218,6 +218,16 @@ fn a_light_is_stored_once_and_looks_can_be_kept() {
     assert!(matches!(item(&*p, "lighting", "looks").kind, Kind::Looks { value, .. } if value == "own:Mine"));
     w.pick(&mut *p, "looks", "Battery saver");
     assert_eq!((p.scene().on, p.scene().light), (Some(false), None));
+    // Brightness or a color while it is off bring light, not only another number.
+    w.does(&mut *p, "brightness", Event::Slide(4.0));
+    assert_eq!((p.scene().on, p.scene().level), (Some(true), Some(44.0)));
+    w.does(&mut *p, "brightness", Event::Slide(0.0));
+    assert_eq!(p.scene().on, Some(false));
+    w.does(&mut *p, "color", Event::Color("#ff0000".into()));
+    assert_eq!(p.scene().on, Some(true));
+    let quick = p.quick();
+    assert!(matches!(&quick[..], [Item { kind: Kind::Segmented { options, .. }, .. }] if options[0].id == "own:Mine" && options.len() > 3));
+    assert_eq!(p.quick_notice(), None, "macros are not in the tray");
     w.pick(&mut *p, "look", "own:Mine");
     assert_eq!(p.scene().level, Some(78.0));
     w.pick(&mut *p, "drop", "drop");

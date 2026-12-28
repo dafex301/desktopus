@@ -32,9 +32,11 @@ struct Shared {
     /// The user's own values while the earlier ones show. They always go back, also when the page closes.
     owed: HashMap<String, Values>,
     queues: HashMap<String, Arc<Queue>>,
+    /// HDR was just switched: until then a monitor goes dark and may not answer.
+    settling: Option<Instant>,
 }
 /// What all pages share.
-struct All { services: Arc<Services>, monitors: Monitors, shared: Mutex<Shared>, /** How long a new input may wait for a yes, and the time between two tries to go back. */ keep: Duration, again: Duration }
+struct All { services: Arc<Services>, monitors: Monitors, shared: Mutex<Shared>, /** How long a new input may wait for a yes and a monitor may need after HDR was switched, and the time between two tries. */ keep: Duration, again: Duration }
 
 impl All {
     fn lock(&self) -> MutexGuard<'_, Shared> { self.shared.lock().unwrap_or_else(|e| e.into_inner()) }
@@ -46,9 +48,19 @@ impl All {
         // The list changes while a monitor moves to another input. Keep the last one until that is settled.
         { let s = self.lock(); if s.waiting.is_some() && let Some(l) = &s.last { return Ok(l.clone()); } }
         let list = self.monitors.list()?;
-        self.lock().last = Some(list.clone());
+        self.learned(list.clone());
         Ok(list)
     }
+    /// Keeps the new list. Someone may have switched HDR elsewhere, for example in Windows.
+    fn learned(&self, list: Vec<Info>) {
+        let mut s = self.lock();
+        let switched = s.last.iter().flatten().any(|old| list.iter().any(|i| i.key == old.key && i.hdr != old.hdr));
+        if switched { s.settling = Some(Instant::now() + self.keep); }
+        s.last = Some(list);
+    }
+    /// The list is known here before any page asks again, so that no page takes the dark screen for a fault.
+    fn turn_hdr(&self, key: &str, on: bool) -> Result<()> { self.learned(self.monitors.set_hdr(key, on)?); Ok(()) }
+    fn settling(&self) -> bool { self.lock().settling.is_some_and(|t| Instant::now() < t) }
     /// `share`: the same brightness in percent on all monitors. Also gives the names of those that did not take it.
     fn set(&self, key: &str, feature: Feature, value: u16, share: Option<u8>) -> Result<(Outcome, Vec<String>)> {
         let Some(share) = share else { return Ok((self.monitors.set(key, feature, value)?, vec![])) };

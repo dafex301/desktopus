@@ -17,7 +17,7 @@ impl Page for All {
             Item::toggle("on", "Use stage 3", true),
             Item::toggle("off", "Motion sync", false).disabled(true),
             Item::color("light", "Color", Some("#2f6bff".into())),
-            Item::looks("scene", "Scene", "a", [("a", "Everyday"), ("b", "Film"), ("c", "Night")].map(|(id, label)| LookCard { id: id.into(), label: label.into(), note: "Brightness 40%".into(), swatch: ["#f0be4a", "#ee8062", "#6e94db"].map(c).into() }).into()),
+            Item::looks("scene", "Scene", "a", [("a", "Everyday"), ("b", "Film"), ("c", "Night")].map(|(id, label)| LookCard { id: id.into(), label: label.into(), note: "Brightness 40%".into(), swatch: ["#f0be4a", "#ee8062", "#6e94db"].map(c).into(), ..Default::default() }).into()),
             Item::actions("do", "", vec![action("a", "Compare"), action("b", "Save").primary(), action("c", "Not now").disabled(true)]),
             Item::entry("name", "Name", "My scene", "Save"),
             Item::text("version", "Firmware", "1.09"),

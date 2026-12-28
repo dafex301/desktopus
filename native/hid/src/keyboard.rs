@@ -39,7 +39,7 @@ pub fn ready_looks(info: &LightingInfo, now: &Lighting) -> Vec<Look> {
         let (hue, saturation) = if off { (now.hue, now.saturation) } else { from_hex(l.color) };
         let swatch = if l.name == "Rainbow" { RAINBOW.map(color).into() } else if off { vec![] } else { vec![color(l.color)] };
         let part = |v: f32, max: u8| (v * max as f32).round() as u8;
-        Some(Look { card: LookCard { id: l.name.into(), label: l.name.into(), note: l.why.into(), swatch }, own: None,
+        Some(Look { card: LookCard { id: l.name.into(), label: l.name.into(), note: l.why.into(), swatch, ..Default::default() }, own: None,
             light: Lighting { effect, brightness: part(l.brightness, info.max_brightness), speed: part(l.speed, info.max_speed), hue, saturation } })
     }).collect()
 }
@@ -54,17 +54,32 @@ fn board(s: &Session) -> Option<&Keyboard> { s.now().keymap.as_ref().and(s.about
 fn light(s: &Session) -> Option<(&LightingInfo, Lighting)> { Some((s.about.as_ref()?.keyboard.as_ref()?.lighting.as_ref()?, s.now().lighting?)) }
 fn all_looks(s: &Session) -> Vec<Look> {
     let Some((info, now)) = light(s) else { return vec![] };
-    let own = own_looks(s).into_iter().map(|(name, light)| Look { card: LookCard { id: format!("own:{name}"), label: name.clone(), note: info.effects.get(light.effect as usize).cloned().unwrap_or_default(), swatch: vec![color(&to_hex(&light))] }, light, own: Some(name) });
+    let own = own_looks(s).into_iter().map(|(name, light)| Look { card: LookCard { id: format!("own:{name}"), label: name.clone(), note: info.effects.get(light.effect as usize).cloned().unwrap_or_default(), swatch: vec![color(&to_hex(&light))], ..Default::default() }, light, own: Some(name) });
     ready_looks(info, &now).into_iter().chain(own).collect()
 }
 fn set_light(s: &mut Session, f: impl FnOnce(&mut Lighting)) { if let Some(mut l) = s.now().lighting { f(&mut l); s.set([Change::Lighting(l)]); } }
 fn set_look(s: &mut Session, id: &str) { if let Some(l) = all_looks(s).into_iter().find(|l| l.card.id == id) { s.set([Change::Lighting(l.light)]); } }
+/// Changes the light and lets it be seen: while it is off, a new color or brightness would do nothing.
+fn light_up(s: &mut Session, f: impl FnOnce(&mut Lighting)) {
+    let Some((off, usual, most)) = light(s).map(|(info, _)| {
+        let find = |name: &str| info.effects.iter().position(|e| e == name);
+        (find("Off"), find("Solid").or_else(|| info.effects.iter().position(|e| e != "Off")), info.max_brightness)
+    }) else { return };
+    set_light(s, |l| {
+        let dark = l.brightness == 0;
+        f(l);
+        // Brought to zero by hand, it stays dark.
+        if l.brightness == 0 && !dark { return; }
+        if Some(l.effect as usize) == off && let Some(e) = usual { l.effect = e as u8; }
+        if l.brightness == 0 { l.brightness = most.div_ceil(2); }
+    });
+}
 fn percent(id: &str, label: &str, value: u8, max: u8, off: bool) -> Item {
     Item::slider(id, label, value.into(), 0.0..=max.into(), 1.0).show(move |v| format!("{}%", (v / max as f64 * 100.0).round())).disabled(off)
 }
 fn brightness(s: &Session) -> Option<Row> {
     let (info, now) = light(s)?;
-    Some(Row::from(percent("brightness", "Brightness", now.brightness, info.max_brightness, !s.can(Feature::Lighting))).slide(|s, v| set_light(s, |l| l.brightness = v as u8)))
+    Some(Row::from(percent("brightness", "Brightness", now.brightness, info.max_brightness, !s.can(Feature::Lighting))).slide(|s, v| if v < 1.0 { set_light(s, |l| l.brightness = 0) } else { light_up(s, |l| l.brightness = v as u8) }))
 }
 
 fn lighting(s: &Session) -> Vec<Row> {
@@ -74,8 +89,8 @@ fn lighting(s: &Session) -> Vec<Row> {
     let look = looks.iter().find(|l| l.light == now);
     let mut out = vec![
         Row::from(Item::looks("looks", "Looks", look.map_or("", |l| &l.card.id), looks.iter().map(|l| l.card.clone()).collect()).disabled(disabled)).pick(set_look),
-        Row::from(choose("effect", "Effect", now.effect, numbered(info.effects.iter().enumerate())).disabled(disabled)).pick(|s, e| set_light(s, |l| l.effect = number(e))),
-        Row::from(Item::color("color", "Color", Some(to_hex(&now))).disabled(disabled)).color(|s, hex| set_light(s, |l| (l.hue, l.saturation) = from_hex(hex))),
+        Row::from(choose("effect", "Effect", now.effect, numbered(info.effects.iter().enumerate())).disabled(disabled)).pick(|s, e| { let e = number(e); if light(s).is_some_and(|(i, _)| i.effects.get(e as usize).is_some_and(|n| n == "Off")) { set_light(s, |l| l.effect = e) } else { light_up(s, |l| l.effect = e) } }),
+        Row::from(Item::color("color", "Color", Some(to_hex(&now))).disabled(disabled)).color(|s, hex| light_up(s, |l| (l.hue, l.saturation) = from_hex(hex))),
     ];
     out.extend(brightness(s));
     if info.max_speed > 0 { out.push(Row::from(percent("speed", "Speed", now.speed, info.max_speed, disabled)).slide(|s, v| set_light(s, |l| l.speed = v as u8))); }
@@ -145,10 +160,10 @@ pub fn tabs(s: &Session) -> Vec<Part> {
 pub fn quick(s: &Session) -> Vec<Row> {
     let Some((_, now)) = light(s) else { return vec![] };
     let looks = all_looks(s);
-    let look = looks.iter().find(|l| l.light == now).map(|l| l.card.id.clone());
-    let own = look.is_none().then_some((String::new(), "Your own".to_string()));
-    let options = numbered(own.into_iter().chain(looks.into_iter().map(|l| (l.card.id, l.card.label))));
-    brightness(s).into_iter().chain([Row::from(Item::select("look", "Look", look.unwrap_or_default(), options).disabled(!s.can(Feature::Lighting))).pick(set_look)]).collect()
+    let look = looks.iter().find(|l| l.light == now).map(|l| l.card.id.clone()).unwrap_or_default();
+    let (own, ready): (Vec<_>, Vec<_>) = looks.into_iter().partition(|l| l.own.is_some());
+    let list = |l: Vec<Look>| numbered(l.into_iter().map(|l| (l.card.id, l.card.label)));
+    vec![Row::from(Item::presets("look", "Light", look, list(own), list(ready)).disabled(!s.can(Feature::Lighting))).pick(set_look)]
 }
 
 pub fn scene(s: &Session) -> Scene {

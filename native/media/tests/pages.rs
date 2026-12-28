@@ -114,7 +114,7 @@ fn the_volume_sends_few_values_and_goes_back_when_it_fails() {
     let (mut d, source) = (desk("volume-desk"), make(false));
     let mut p = speakers(&mut d, &source);
     // Without Equalizer APO there is only the volume, and the way to get it.
-    assert_eq!((p.tabs().len(), p.quick().len()), (1, 2));
+    assert_eq!((p.tabs().len(), p.quick().len()), (1, 1));
     assert_eq!(p.notice("sound").unwrap().action.as_deref(), Some("Open its website"));
     for v in 0..=40 { d.event(&mut *p, "volume", Event::Slide(v.into())); assert_eq!(value(&*p, "sound", "volume"), f64::from(v)); }
     wait(|| !p.unsaved());
@@ -139,7 +139,7 @@ fn a_microphone_page_only_reads_until_something_is_moved() {
     let mut d = desk("mic");
     assert_eq!(list.iter().map(|d| (&*d.kind, &*d.name, d.quiet)).collect::<Vec<_>>(), [("webcam", "Demo", false), ("mic", "Mini", false), ("webcam", "OBS Virtual Camera", true), ("mic", "Microphone", false)]);
     let mut p = d.with(true, |cx| source.open(&list[1], cx));
-    until(&mut d, &mut *p, |p| p.quick().len() == 2);
+    until(&mut d, &mut *p, |p| p.quick().len() == 1);
     assert_eq!(c.said(), ["devices", "microphone_read"]);
     d.event(&mut *p, "level", Event::Release(60.0));
     d.event(&mut *p, "mute", Event::Toggle(true));

@@ -14,21 +14,21 @@ use kit::{Event, Item, Result, Services, Source, draw::State};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const LIST: &str = "(prot(monitor)type(LCD)vcp(02 10 12 14(01 05 06 08 0B) 16 18 1A 60(0F 11 ) 62 87 8D)mccs_ver(2.2))";
-struct Sim { info: Info, values: BTreeMap<Feature, (u16, u16)>, held: Vec<Feature>, broken: bool, silent: bool, writes: Vec<(Feature, u16)>, /** The gains of each preset. */ gains: BTreeMap<u16, [u16; 3]> }
+struct Sim { info: Info, values: BTreeMap<Feature, (u16, u16)>, held: Vec<Feature>, broken: bool, silent: bool, /** After HDR is switched it gives no answer for this long. */ dark: Duration, until: Option<Instant>, writes: Vec<(Feature, u16)>, /** The gains of each preset. */ gains: BTreeMap<u16, [u16; 3]> }
 type Shared = Arc<Mutex<Sim>>;
 struct Table(Vec<Shared>);
 struct Wire(Shared);
 impl Screens for Table { fn list(&self) -> Result<Vec<Box<dyn Screen>>> { Ok(self.0.iter().map(|s| Box::new(Wire(s.clone())) as Box<dyn Screen>).collect()) } }
 impl Screen for Wire {
     fn info(&self) -> Info { self.0.lock().unwrap().info.clone() }
-    fn set_hdr(&mut self, on: bool) -> Result<()> { let mut s = self.0.lock().unwrap(); s.info.hdr = on; s.values.insert(Brightness, (if on { 100 } else { 77 }, 100)); Ok(()) }
+    fn set_hdr(&mut self, on: bool) -> Result<()> { let mut s = self.0.lock().unwrap(); s.info.hdr = on; s.until = Some(Instant::now() + s.dark); s.values.insert(Brightness, (if on { 100 } else { 77 }, 100)); Ok(()) }
     fn capabilities(&mut self) -> std::result::Result<String, Fault> { Ok(LIST.into()) }
     fn get(&mut self, f: Feature) -> std::result::Result<(u16, u16), Fault> {
         let s = self.0.lock().unwrap();
-        if s.silent { return Err(Fault::Failed("no answer".into())); }
+        if s.silent || s.until.is_some_and(|t| Instant::now() < t) { return Err(Fault::Failed("no answer".into())); }
         s.values.get(&f).copied().ok_or(Fault::Unsupported)
     }
     fn set(&mut self, f: Feature, v: u16) -> std::result::Result<(), Fault> {
@@ -52,7 +52,7 @@ fn sim(key: &str, name: &str, all: bool, area: [i32; 4]) -> Shared {
     let mut values = BTreeMap::from([(Brightness, (50, 100)), (Contrast, (40, 100))]);
     if all { values.extend([(Red, (50, 100)), (Green, (44, 100)), (Blue, (41, 100)), (Sharpness, (50, 100)), (Volume, (50, 100)), (Preset, (5, 11)), (Mute, (2, 2)), (Input, (15, 3))]); }
     let info = Info { key: key.into(), name: name.into(), maker: "AOC".into(), connection: "HDMI".into(), hdr: false, hdr_ready: false, built_in: false, in_use: true, area: Some(area) };
-    Arc::new(Mutex::new(Sim { info, values, held: vec![], broken: false, silent: false, writes: vec![], gains: BTreeMap::from([(1, [48; 3]), (5, [50, 44, 41]), (11, [60, 61, 62])]) }))
+    Arc::new(Mutex::new(Sim { info, values, held: vec![], broken: false, silent: false, dark: Duration::ZERO, until: None, writes: vec![], gains: BTreeMap::from([(1, [48; 3]), (5, [50, 44, 41]), (11, [60, 61, 62])]) }))
 }
 const FULL_HD: [i32; 4] = [0, 0, 1920, 1080];
 
@@ -122,6 +122,51 @@ fn hdr_turns_off_from_the_page_and_the_settings_are_read_again() {
     assert!(matches!(item(&p, "picture", "hdr").unwrap().kind, Kind::Toggle(false)));
     assert!(r.toasts().contains(&"HDR is off.".into()) && r.desk.asks.contains(&Ask::Refresh));
 }
+fn hdr(on: bool) -> Shared { let s = sim("a", "A", true, FULL_HD); { let i = &mut s.lock().unwrap().info; (i.hdr, i.hdr_ready) = (on, true); } s }
+#[test]
+fn a_screen_that_is_dark_while_hdr_changes_is_waited_for() {
+    let mut r = room("dark", &[hdr(false)]);
+    let mut p = r.open();
+    r.sims[0].lock().unwrap().dark = Duration::from_millis(120);
+    r.act(&mut p, "hdr", Event::Toggle(true));
+    let adjusting = |p: &dyn Page| p.notice("picture").is_some_and(|n| n.action.is_none() && n.text.starts_with("The monitor is adjusting"));
+    r.until(&mut p, adjusting);
+    // Nothing can be moved meanwhile, also on a page that opens now.
+    assert!(item(&p, "picture", "hdr").unwrap().disabled && p.quick_notice().is_some());
+    let (all, info) = (r.all.clone(), r.all.info("a").unwrap());
+    let mut late = r.desk.with(true, |cx| Monitor::new(all, info, cx));
+    assert!(r.desk.until(&mut late, 3000, |p| p.quick().len() == 2), "never");
+    drop(late);
+    let mut p = r.open();
+    assert!(!adjusting(&p) && p.status().unwrap().ends_with("HDR on"));
+    // One that stays silent is told so in the end.
+    r.sims[0].lock().unwrap().dark = Duration::from_secs(60);
+    r.act(&mut p, "hdr", Event::Toggle(false));
+    r.until(&mut p, |p| p.notice("picture").is_some_and(|n| n.action.as_deref() == Some("Try again")));
+}
+#[test]
+fn what_hdr_locks_cannot_be_moved() {
+    let mut r = room("locked", &[hdr(true)]);
+    let mut p = r.open();
+    let off = |p: &Monitor, tab, id| item(p, tab, id).unwrap().disabled;
+    assert!(["brightness", "contrast", "scene"].iter().all(|i| off(&p, "picture", i)) && off(&p, "color", "red") && !off(&p, "picture", "hdr") && !off(&p, "sound", "volume"));
+    r.act(&mut p, "brightness", Event::Slide(20.0));
+    r.act(&mut p, "scene", pick("Night"));
+    r.calm(&mut p);
+    assert!(r.writes().is_empty());
+    assert_eq!(p.quick().iter().map(|i| (i.id.as_str(), i.disabled)).collect::<Vec<_>>(), [("scene", true), ("hdr", false)]);
+    // Another maker's monitor stays free until it shows that it keeps its value.
+    let s = hdr(true);
+    { let mut s = s.lock().unwrap(); s.info.maker = "Other".into(); s.held = vec![Brightness]; }
+    let mut r = room("locked-other", &[s]);
+    let mut p = r.open();
+    assert!(!off(&p, "picture", "brightness"));
+    r.act(&mut p, "contrast", Event::Slide(60.0));
+    r.act(&mut p, "brightness", Event::Slide(20.0));
+    r.calm(&mut p);
+    assert!(off(&p, "picture", "brightness") && !off(&p, "picture", "contrast"));
+    assert_eq!((r.now(Contrast), value(&p, "brightness")), (60, 50.0));
+}
 #[test]
 fn a_failed_write_goes_back_to_what_the_monitor_holds() {
     let mut r = room("failed", &[sim("a", "A", false, FULL_HD)]);
@@ -181,12 +226,13 @@ fn scenes_are_picked_saved_and_removed() {
     r.act(&mut p, "save", Event::Submit("Late work".into()));
     r.calm(&mut p);
     assert_eq!(chosen(&p), ("Late work".into(), 6));
-    // A sixth scene needs a menu in the tray.
-    assert_eq!(p.quick().iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["brightness", "scene"]);
-    assert!(matches!(p.quick()[1].kind, Kind::Select { .. }));
+    // In the tray all are one click away, the user's own first.
+    assert_eq!(p.quick().iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["scene"]);
+    assert_eq!(labels(&p.quick()[0])[..2], ["Late work", "Day"]);
+    assert!(matches!(&p.quick()[0].kind, Kind::Segmented { value, .. } if value == "Late work"));
     r.act(&mut p, "contrast", Event::Slide(60.0));
     assert_eq!(chosen(&p).0, "");
-    assert_eq!(labels(&p.quick()[1])[0], "Choose");
+    assert!(matches!(&p.quick()[0].kind, Kind::Segmented { value, .. } if value.is_empty()));
     r.act(&mut p, "remove", pick("Late work"));
     r.until(&mut p, |p| matches!(item(p, "picture", "scene").unwrap().kind, Kind::Looks { options, .. } if options.len() == 5));
     r.calm(&mut p);

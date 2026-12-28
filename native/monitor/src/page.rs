@@ -4,7 +4,7 @@ use crate::picture::{Picture, TESTS};
 use crate::view::{self, Button, Card, Last, Over};
 use crate::{All, Waiting, about};
 use desktopus_core::monitor::{Applied, Feature::{self, *}, Info, Monitors, Outcome, Setting, State, Values, scenes::Scene as Look};
-use kit::item::{Choice, Kind, LookCard, action, choices};
+use kit::item::{Kind, LookCard, action, choices};
 use kit::page::{Full, Mail, Notice, Page};
 use kit::{Cx, Event, Item, Result, Scene, Tab};
 use std::collections::{BTreeMap, BTreeSet};
@@ -32,12 +32,14 @@ pub enum Got {
     Again(Result<State>),
     Set(Feature, u64, Result<(Outcome, Vec<String>)>),
     Many(Then, Result<Applied>),
-    Hdr(bool, Result<Vec<Info>>),
+    Hdr(bool, Result<()>),
     /// The name to select, or the one that was removed.
     Saved(String, Result<Vec<Look>>), Removed(String, Result<Vec<Look>>),
     Switched(Result<()>), Kept(bool, String), InputOver(Option<String>),
     Word(String),
     Other(String, Result<State>),
+    /// Read it again: the answer to this visit may be better now.
+    Retry(u64), /** The same, without a word if it fails. */ Look(u64),
     Tick, Fade(u64),
 }
 
@@ -69,6 +71,8 @@ pub struct Monitor {
     pending: BTreeMap<Feature, u64>,
     writes: u64,
     ticking: bool,
+    /// HDR was switched and the monitor has not answered since.
+    dark: bool,
     pub open: Option<Open>,
     before: Before,
     last: Last,
@@ -86,7 +90,7 @@ impl Monitor {
         let me = { let mut s = all.lock(); s.next += 1; let me = s.next; s.pages.insert(me, cx.post.clone()); me };
         let before = serde_json::from_value(all.services.memory.get(&format!("calibrate:{}", info.key))).unwrap_or_default();
         let mut p = Self { all, me, info, state: None, problem: String::new(), scenes: vec![], scene: String::new(), busy: false, comparing: None, asking: None, visit: 0, blocked: Default::default(), accepted: Values::new(),
-            pending: BTreeMap::new(), writes: 0, ticking: false, open: None, before, last: Last::default() };
+            pending: BTreeMap::new(), writes: 0, ticking: false, dark: false, open: None, before, last: Last::default() };
         p.read(cx);
         p.tick(cx);
         p
@@ -97,7 +101,11 @@ impl Monitor {
     fn get_mut(&mut self, f: Feature) -> Option<&mut Setting> { self.state.as_mut()?.settings.iter_mut().find(|s| s.feature == f) }
     /// Everything but the input, which only changes after a question.
     fn values(&self) -> Values { self.state.iter().flat_map(|s| &s.settings).filter(|s| s.feature != Input).map(|s| (s.feature, s.value)).collect() }
-    fn locked(&self) -> bool { self.busy || self.comparing.is_some() }
+    fn locked(&self) -> bool { self.busy || self.dark || self.comparing.is_some() }
+    /// In HDR many monitors decide this themselves. AOC is known to, others show it by keeping their value.
+    fn held(&self, f: Feature) -> bool {
+        self.info().hdr && (self.blocked.contains(&f) || self.info().maker == "AOC" && (matches!(f, Brightness | Contrast | Preset) || Feature::GAINS.contains(&f)))
+    }
     fn together(&self) -> bool { self.all.services.memory.get("monitors:together") == true }
     /// One sentence for the user: on the card while the guide covers the window.
     fn say(&mut self, cx: &mut Cx, words: String) { match &mut self.open { Some(Open::Guide { word, .. }) => *word = words, _ => cx.toast(words) } }
@@ -111,8 +119,9 @@ impl Monitor {
         self.visit += 1;
         self.problem.clear();
         let visit = self.visit;
-        self.job(cx, move |all, key| Got::Read(visit, all.monitors.read(key).map(|s| (s, all.monitors.scenes()))));
+        self.ask(visit, cx);
     }
+    fn ask(&self, visit: u64, cx: &Cx) { self.job(cx, move |all, key| Got::Read(visit, all.monitors.read(key).map(|s| (s, all.monitors.scenes())))); }
     /// A preset brings its own gains, a gain can change the preset, and after an error only the monitor knows.
     fn reread(&mut self, cx: &Cx) {
         let (all, key, post) = (self.all.clone(), self.info.key.clone(), cx.post.clone());
@@ -120,7 +129,7 @@ impl Monitor {
     }
     /// Shows a new value at once and sends it soon.
     fn change(&mut self, f: Feature, value: u16, cx: &Cx) {
-        if self.locked() || self.get(f).is_none_or(|s| s.value == value) { return; }
+        if self.locked() || self.held(f) || self.get(f).is_none_or(|s| s.value == value) { return; }
         let guided = self.open.is_some();
         if guided { self.protect(); }
         if let Some(Open::Guide { picked, .. }) = &mut self.open && (f == Preset || Feature::GAINS.contains(&f)) { *picked = f == Preset; }
@@ -149,10 +158,10 @@ impl Monitor {
     fn turn_hdr(&mut self, on: bool, cx: &Cx) {
         if self.locked() { return; }
         self.busy = true;
-        self.job(cx, move |all, key| Got::Hdr(on, all.monitors.set_hdr(key, on)));
+        self.job(cx, move |all, key| Got::Hdr(on, all.turn_hdr(key, on)));
     }
     fn pick_scene(&mut self, name: String, cx: &Cx) {
-        if self.locked() { return; }
+        if self.locked() || self.held(Brightness) { return; }
         self.many(cx, Then::Scene(name.clone()), move |m, key| m.apply_scene(key, &name));
     }
     fn compare(&mut self, cx: &Cx) {
@@ -177,22 +186,24 @@ impl Monitor {
 
     // ---- items ----
     fn why(&self, f: Feature) -> String {
-        let Some(s) = self.get(f).filter(|_| self.blocked.contains(&f)) else { return String::new() };
+        let Some(s) = self.get(f).filter(|_| self.blocked.contains(&f) && !self.known(f)) else { return String::new() };
         let reason = if self.info().hdr { "HDR is on, and most monitors lock this in HDR." }
             else if Feature::GAINS.contains(&f) && self.get(Preset).is_some() { "Many monitors only take this with a user color preset." }
             else { "Its picture mode locks this. Choose another mode, often called Standard or User, with the buttons on the monitor." };
         format!("The monitor kept {}. {reason}", reads(s, s.value))
     }
+    /// The notice on top already says why.
+    fn known(&self, f: Feature) -> bool { self.info().maker == "AOC" && self.held(f) }
     fn slider(&self, f: Feature) -> Option<Item> {
         let s = self.get(f)?;
         let max = s.max as f64;
-        Some(Item::slider(id(f), name(f), s.value as f64, s.min as f64..=max, 1.0).show(move |v| format!("{}%", (v / max * 100.0).round())).note(self.why(f)).disabled(self.locked()))
+        Some(Item::slider(id(f), name(f), s.value as f64, s.min as f64..=max, 1.0).show(move |v| format!("{}%", (v / max * 100.0).round())).note(self.why(f)).disabled(self.locked() || self.held(f)))
     }
     /// A few short names fit on buttons. Longer lists get a menu.
     fn pick(&self, s: &Setting, value: u16) -> Item {
         let list = choices(s.options.iter().map(|o| (o.value.to_string(), o.name.clone())));
         let make = if list.len() > 3 || list.iter().any(|o| o.label.chars().count() > 14) { Item::select } else { Item::segmented };
-        make(id(s.feature).to_string(), name(s.feature).to_string(), value.to_string(), list).disabled(self.locked())
+        make(id(s.feature).to_string(), name(s.feature).to_string(), value.to_string(), list).disabled(self.locked() || self.held(s.feature))
     }
     fn hdr(&self) -> Option<Item> {
         let i = self.info();
@@ -208,8 +219,8 @@ impl Monitor {
     fn picture_tab(&self) -> Vec<Item> {
         let mut out: Vec<Item> = self.picture().into();
         out.extend(self.hdr());
-        let cards = self.scenes.iter().map(|s| LookCard { id: s.name.clone(), label: s.name.clone(), note: s.why.clone(), swatch: view::swatch(s) }).collect();
-        out.push(Item::looks("scene", "Scene", &*self.scene, cards).disabled(self.locked()));
+        let cards = self.scenes.iter().map(|s| LookCard { id: s.name.clone(), label: s.name.clone(), note: s.why.clone(), picture: Some(view::shown(s)), ..Default::default() }).collect();
+        out.push(Item::looks("scene", "Scene", &*self.scene, cards).disabled(self.locked() || self.held(Brightness)));
         if let Some(b) = self.slider(Brightness) {
             out.push(b);
             if self.all.in_use().len() > 1 { out.push(Item::toggle("together", "Brightness of all monitors together", self.together())); }
@@ -449,6 +460,7 @@ impl Page for Monitor {
     fn items(&self, tab: &str) -> Vec<Item> {
         if let Some(w) = self.waiting() { return vec![view::countdown(format!("Do you see the picture from {}?", w.name), w.until.saturating_duration_since(Instant::now()).as_secs_f32())]; }
         if tab == "calibrate" { return self.guide_tab(); }
+        if self.state.is_none() && self.dark { return vec![]; }
         if self.state.is_none() { return if self.problem.is_empty() { vec![Item::sentence("reading", "Reading settings…")] } else { self.hdr().into_iter().collect() }; }
         match tab { "color" => self.color_tab(), "sound" => self.sound_tab(), "input" => self.input_tab(), _ => self.picture_tab() }
     }
@@ -490,14 +502,20 @@ impl Page for Monitor {
                 if visit != self.visit { return; }
                 match got {
                     Ok((state, scenes)) => {
+                        // One that answers before it went dark may hold other values afterwards.
+                        if std::mem::take(&mut self.dark) { cx.after(self.all.again * 2, Got::Look(visit)); }
                         (self.state, self.scenes) = (Some(state), scenes);
                         let now = self.values();
                         self.accepted.extend(now.clone());
                         self.all.lock().before.entry(self.info.key.clone()).or_insert(now);
                     }
-                    Err(e) => (self.state, self.problem) = (None, e),
+                    // It is still changing between HDR and normal.
+                    Err(_) if self.all.settling() => { self.dark = true; cx.after(self.all.again / 2, Got::Retry(visit)); }
+                    Err(e) => (self.state, self.problem, self.dark) = (None, e, false),
                 }
             }
+            Got::Retry(visit) => if visit == self.visit { self.ask(visit, cx); },
+            Got::Look(visit) => if visit == self.visit && self.state.is_some() { self.reread(cx); },
             Got::Again(Ok(new)) => {
                 let Some(state) = &mut self.state else { return };
                 for s in &new.settings {
@@ -508,7 +526,7 @@ impl Page for Monitor {
                 state.saved_at = new.saved_at;
                 if let Some(Open::Guide { picked: true, .. }) = self.open { self.before.seen(&new); self.remember(); }
             }
-            Got::Again(Err(e)) => self.say(cx, e),
+            Got::Again(Err(e)) => if !self.all.settling() { self.say(cx, e) },
             Got::Set(f, write, got) => {
                 let newest = self.pending.get(&f) == Some(&write);
                 if newest { self.pending.remove(&f); }
@@ -560,7 +578,7 @@ impl Page for Monitor {
             Got::Hdr(on, got) => {
                 self.busy = false;
                 match got {
-                    Ok(list) => { let mut s = self.all.lock(); s.last = Some(list); s.before.remove(&self.info.key); }
+                    Ok(()) => { self.all.lock().before.remove(&self.info.key); }
                     Err(e) => { if !on && self.open.is_some() { self.before.hdr = false; self.remember(); } return self.say(cx, e); }
                 }
                 if on && self.before.hdr { self.before.hdr = false; self.remember(); }
@@ -568,6 +586,7 @@ impl Page for Monitor {
                 // Monitors keep other values for HDR, so what was read before no longer counts.
                 self.blocked.clear();
                 self.scene.clear();
+                self.dark = true;
                 self.read(cx);
                 cx.refresh();
             }
@@ -597,22 +616,25 @@ impl Page for Monitor {
         }
     }
     fn quick(&self) -> Vec<Item> {
-        if self.state.is_none() { return vec![]; }
-        let mut out: Vec<Item> = self.slider(Brightness).into_iter().collect();
-        if self.info().hdr { out.extend(self.hdr()); }
-        if !self.scenes.is_empty() {
-            let mut list: Vec<Choice> = choices(self.scenes.iter().map(|s| (&*s.name, &*s.name)));
-            let many = list.len() > 5;
-            if many && self.scene.is_empty() { list.insert(0, Choice { label: "Choose".into(), ..Default::default() }); }
-            out.push(if many { Item::select("scene", "Scene", &*self.scene, list) } else { Item::segmented("scene", "Scene", &*self.scene, list) }.disabled(self.locked()));
-        }
+        if self.state.is_none() { return if self.dark { vec![] } else { self.hdr().into_iter().collect() }; }
+        let list = |own: bool| choices(self.scenes.iter().filter(|s| s.own == own).map(|s| (&*s.name, &*s.name)));
+        let held = self.held(Brightness);
+        let mut out = vec![Item::presets("scene", "Scene", &*self.scene, list(true), list(false)).disabled(self.locked() || held)];
+        out.extend(self.hdr().map(|i| i.note(if held { "Turn it off to use the scenes." } else { "" })));
         out
     }
+    /// With settings on show, the switch of HDR says enough.
+    fn quick_notice(&self) -> Option<String> { self.notice("").filter(|_| self.dark || self.state.is_none()).map(|n| n.text) }
     fn notice(&self, _: &str) -> Option<Notice> {
         if self.waiting().is_some() { return None; }
+        if self.dark { return Some(Notice { text: "The monitor is adjusting. This can take a few seconds.".into(), action: None }); }
         if !self.problem.is_empty() { return Some(Notice { text: self.problem.clone(), action: Some("Try again".into()) }); }
         let i = self.info();
         if !i.hdr { return None; }
+        if self.held(Brightness) {
+            let text = "HDR is on, so this monitor sets brightness, contrast and color itself.";
+            return Some(if i.hdr_ready { Notice { text: text.into(), action: Some("Turn HDR off".into()) } } else { Notice { text: format!("{text} HDR can be turned off in the display settings."), action: None } });
+        }
         const HDR: &str = "HDR is on. Many monitors then ignore brightness, contrast and color.";
         Some(if i.hdr_ready { Notice { text: HDR.into(), action: Some("Turn HDR off".into()) } } else { Notice { text: format!("{HDR} Turn HDR off in the display settings if nothing happens."), action: None } })
     }
