@@ -7,8 +7,8 @@ only headings (three #) and bullets. New lines go under "Unreleased", and `node 
 
 ### New
 
-- A MacBook is now one device, with its own 3D model and its built-in camera and microphone.
-- On a Mac, the live picture of a camera, and the level and mute of a microphone.
+- A MacBook is now one device, with its own 3D model and the level and mute of its built-in microphone.
+- On a Mac, the live picture of an external camera, and the level and mute of a microphone.
 
 ### Better
 

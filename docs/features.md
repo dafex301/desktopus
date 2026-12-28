@@ -52,7 +52,7 @@ reach monitors that are part of the desktop.
 - Camera: colour looks, your own .cube LUTs, colour correction and sharpening with a live preview, sent to OBS Studio. Plus the camera's own
   standard settings, such as exposure, focus and white balance.
 - Microphone: level, mute and meter, and effects in OBS Studio: noise suppression, noise gate, equalizer, compressor, gain and limiter.
-- MacBook: the built-in camera and microphone, together on one page. See below.
+- MacBook: level, mute and a test of the built-in microphone. See below.
 - Shows the battery of connected Bluetooth devices when Windows knows it.
 - Tells you once when the battery of a mouse or Bluetooth device is at 20%, while it runs in the tray. You can switch this off in Settings.
 - Remembers the settings of a mouse, because many mice stop moving for a moment while they are read. "Read it again" under "About this device" asks the mouse.
@@ -82,17 +82,14 @@ does not store its password. It adds filters whose names start with "Desktopus" 
 
 ## MacBook
 
-A MacBook is one device in the list, with the camera and the microphone that are built into it. Tested on a MacBook Pro 14-inch (M4 Pro, 2024).
+A MacBook is one device in the list, not a separate camera and microphone. Tested on a MacBook Pro 14-inch (M4 Pro, 2024).
 Other MacBooks should work too, but nobody has tried one, and they show a plain body.
 
-| Part | What you can set | State |
-|---|---|---|
-| Camera | Looks and colors on the live picture, for other apps through OBS | Pictures tested, OBS only simulated |
-| Microphone | Level and mute, and effects in OBS | Level and mute tested, OBS only simulated |
+You can test its microphone, set the level and mute it in every app. Changing and putting back was tested.
 
-- macOS offers no exposure, focus or white balance for the built-in camera. Center Stage, Portrait and Studio Light belong to each app: you
-  find them in the video menu of the menu bar while that app uses the camera.
-- macOS asks for the camera and the microphone the first time you test them.
+- Its camera has no page. macOS offers no exposure, focus or white balance for it, and a look would only reach OBS, which has filters of its
+  own. Center Stage, Portrait and Studio Light are in the video menu of the menu bar while an app uses the camera.
+- macOS asks for the microphone the first time you test it.
 - The keyboard light is left to macOS, which has it in Control Center and in its settings.
 - Parts such as `als-temp` (the temperature sensor beside the light sensor) and `cma` also look like USB devices to a program. They have
   nothing to set, so Desktopus does not list them.

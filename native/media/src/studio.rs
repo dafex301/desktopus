@@ -6,7 +6,7 @@ use crate::looks::{COLOR, LOOKS, Look, Lut, Painter, Picture, Rgb, Wish, grade};
 use crate::obs::{Answer, Obs};
 use desktopus_core::studio::obs::{Effects, Status};
 use crate::laptop::Laptop;
-use desktopus_core::studio::{self, Kind, camera, microphone};
+use desktopus_core::studio::{Kind, camera, microphone};
 use kit::iced::Color;
 use kit::iced::widget::image::Handle;
 use kit::item::{action, choices, plain};
@@ -54,14 +54,14 @@ impl Source for Studio {
     /// Lists cameras and microphones. Turns nothing on.
     fn list(&self) -> Result<Vec<Device>> {
         let mut all = self.0.system.devices()?;
-        // A MacBook is one thing on the desk, not a camera and a microphone.
+        // A MacBook is one thing on the desk, not a camera and a microphone. Nothing of its camera can be set.
         let own = self.0.system.macbook().map(|mac| {
-            let mut take = |kind| all.iter().position(|d| d.built_in && d.kind == kind).map(|i| all.remove(i));
-            let part = |d: studio::Device| json!({ "key": d.key, "name": d.name, "hardware": d.hardware });
+            all.retain(|d| !d.built_in || d.kind != Kind::Camera);
+            let microphone = all.iter().position(|d| d.built_in).map(|i| all.remove(i)).map(|d| json!({ "key": d.key, "name": d.name, "hardware": d.hardware }));
             Device {
                 id: "macbook".into(), kind: "laptop".into(), model3d: model_of("laptop", &format!("{} {}", mac.name, mac.detail)).map(Into::into), name: mac.name, maker: "Apple".into(), connected: true,
                 connection: mac.detail.split(',').next().filter(|d| !d.is_empty()).unwrap_or("Built in").into(),
-                data: json!({ "camera": take(Kind::Camera).map(part), "microphone": take(Kind::Microphone).map(part) }), ..Default::default()
+                data: json!({ "microphone": microphone }), ..Default::default()
             }
         });
         Ok(own.into_iter().chain(all.into_iter().map(|d| {
@@ -77,7 +77,7 @@ impl Source for Studio {
         })).collect())
     }
     fn open(&self, d: &Device, cx: &mut Cx) -> Box<dyn Page> {
-        if d.kind == "laptop" { return Box::new(Laptop::new(d, self.0.clone(), cx)); }
+        if d.kind == "laptop" { return Laptop::new(d, self.0.clone(), cx).map_or_else(|| Box::new(kit::page::Away) as Box<dyn Page>, |l| Box::new(l)); }
         let Some(name) = d.data["name"].as_str() else { return Box::new(Away) };
         let info = Info { key: d.id.clone(), title: d.name.clone(), name: name.into(), hardware: d.data["hardware"] == true };
         if d.kind != "webcam" { return Box::new(Microphone::new(info, self.0.clone(), cx)); }
@@ -115,7 +115,7 @@ enum Msg {
 
 // ---- cameras ----
 
-pub(crate) struct Camera {
+struct Camera {
     info: Info, shared: Arc<Shared>, post: Post, consent: String,
     look: Look,
     hardware: Option<camera::State>, problem: String, allowed: bool,
@@ -127,7 +127,7 @@ pub(crate) struct Camera {
     obs: Obs,
 }
 impl Camera {
-    pub(crate) fn new(info: Info, shared: Arc<Shared>, cx: &mut Cx) -> Self {
+    fn new(info: Info, shared: Arc<Shared>, cx: &mut Cx) -> Self {
         let consent = format!("camera-ok:{}", info.key);
         let mut look: Look = serde_json::from_value(cx.services.memory.get(&format!("look:{}", info.key))).unwrap_or_default();
         // An own LUT is gone after a restart.
