@@ -38,6 +38,13 @@ function wire(root) {
     stage.addEventListener("pointercancel", drop);
   }
 
+  for (const b of root.querySelectorAll("[data-copy]")) b.addEventListener("click", async () => {
+    const text = root.querySelector(`#${b.dataset.copy}`), said = b.parentElement.querySelector("[role=status]");
+    try { await navigator.clipboard.writeText(text.textContent); said.textContent = "Copied. Paste it to your AI assistant."; }
+    // Not allowed to: then it is one key away.
+    catch { getSelection().selectAllChildren(text); said.textContent = "Selected. Copy it with Ctrl+C, or Cmd+C on a Mac."; }
+  });
+
   const search = root.querySelector("#search");
   if (search) {
     const rows = [...root.querySelectorAll("table.all tbody tr")].map((row) => [row, row.textContent.toLowerCase()]);

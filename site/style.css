@@ -157,3 +157,9 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 22px; }
   .ways td:nth-child(2)::before { content: "Code: "; }
   .ways td:nth-child(3) { color: var(--soft); }
 }
+.prompt { margin: 6px 0 30px; }
+.prompt p { color: var(--soft); }
+.prompt b { color: var(--ink); font-weight: 600; }
+.prompt pre { margin: 14px 0 0; padding: 20px 22px; max-height: 320px; overflow: auto; border-radius: 20px; background: var(--panel); font: 450 15px/1.55 Onest, "Segoe UI", system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+.prompt .do { align-items: center; margin-top: 14px; }
+button.big { cursor: pointer; }

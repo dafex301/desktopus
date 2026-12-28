@@ -293,6 +293,20 @@ ${table(b.list)}</section>
 }
 
 const doc = (name, words) => `<a href="${REPO}/blob/main/${name}">${words}</a>`;
+/** The app makes the same text with the device filled in: native/kit/src/page.rs. */
+const PROMPT = `Help me with a device on my desk in Desktopus, the app for my desk setup. It is installed on this computer.
+
+You need to run commands on this computer. If you cannot, say so and stop.
+
+1. Find the program. On Windows its folder is in the InstallLocation that Windows keeps for installed apps, under HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall. On a Mac look in /Applications/Desktopus.app/Contents/MacOS. On Linux it is /usr/bin/Desktopus. If you cannot find it, ask me.
+2. Run it with the words: scan
+   In PowerShell put "| Out-String" behind every command. If it does not answer, my version is older than 0.1.4. Tell me to update it, and stop.
+3. Show me the devices it found and ask me which one I mean and what I want.
+4. Run it with the words: guide customize
+   If my device does not work with Desktopus yet, use this one instead: guide
+   Follow what it prints.
+
+Start with what works without code. Ask me before you download or install anything, or change a setting. Never send firmware, reset or pairing commands, and never try commands you do not know.`;
 function customize() {
   const ways = [
     ["Set it up", "None", "Keys and layers, macros, DPI stages, lights, button profiles", "In the app, on the tabs of your device"],
@@ -316,7 +330,8 @@ function customize() {
 <p class="do"><a class="big" href="#ai">Build with AI</a><a class="big soft" href="#hand">Build it yourself</a></p></section>
 <section class="split" id="ai"><div><h2>Build with AI</h2></div>
 <div><ol class="steps"><li><b>Open your device in Desktopus</b> and press Customize at the top. It comes with version 0.1.4.</li><li><b>Press Copy for your AI</b> and paste the text to an assistant that can run commands on your computer, such as Claude Code.</li><li><b>Say what you want.</b> For example: "Put a number pad on the second layer" or "The maker's app can turn off the logo light, I want that here".</li></ol>
-<p class="lead">The text tells it which device you have and how to talk to Desktopus. It is told to ask before it changes or installs something, and never to touch firmware. An assistant can still be wrong, so read what it asks. ${doc("docs/ai-customize.md", "What your AI is told")}</p></div></section>
+<div class="prompt"><p><b>Or copy it here.</b> This one fits every device. Your assistant finds yours by asking Desktopus, also from version 0.1.4.</p><pre id="prompt" tabindex="0">${h(PROMPT)}</pre><p class="do"><button class="big" type="button" data-copy="prompt">Copy for your AI</button><span role="status"></span></p></div>
+<p class="lead">The text from the app tells it which device you have and how to talk to Desktopus. It is told to ask before it changes or installs something, and never to touch firmware. An assistant can still be wrong, so read what it asks. ${doc("docs/ai-customize.md", "What your AI is told")}</p></div></section>
 <section id="hand"><h2>Build it yourself</h2>
 <table class="ways"><thead><tr><th>What</th><th>Code</th><th>Good for</th><th>Where</th></tr></thead><tbody>${ways.map(([a, b, c, d]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${c}</td><td>${d}</td></tr>`).join("")}</tbody></table></section>
 <section class="split" id="new"><div><h2>Find a new setting</h2><p class="lead">The maker's app only sends a few bytes over USB. You can find out which ones.</p></div>
