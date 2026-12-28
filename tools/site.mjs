@@ -204,7 +204,7 @@ function home({ own, waiting, many }) {
 <section class="why">
 <div><h2>Light</h2><p>Written in Rust, with no browser inside. It uses about 15 MB of memory in the tray, and 30 to 50 MB with its window open.</p></div>
 <div><h2>Private</h2><p>It works offline, with no account and no tracking. It only asks GitHub for a new version, and you can turn that off.</p></div>
-<div><h2>Careful</h2><p>It saves a backup before the first change, reads every change back and never touches firmware.</p></div>
+<div><h2>Careful</h2><p>It saves a backup before the first change and reads every change back. Changing settings never touches firmware.</p></div>
 </section>
 <section class="split" id="download">
 <div><h2>Download Desktopus</h2>

@@ -45,6 +45,7 @@ The aim is to replace the maker's app, by learning what it says to the device. W
 Rules that protect people's devices:
 
 - Never send firmware, bootloader, reset, erase or pairing commands, and never try unknown command numbers. Many of them write.
+  Interested in custom firmware? It is welcome, but it is separate work with [its own rules](docs/firmware.md). Open an issue first.
 - Change only bytes you understand. Send the rest back as they were.
 - Record only devices you own. Do not add the maker's program, firmware, code, logos or pictures to this repository.
 - Do not upload raw recordings: everything on that USB bus is in them, including what you typed. Share the report instead, and remove serial numbers.

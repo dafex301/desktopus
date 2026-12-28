@@ -20,7 +20,8 @@ same device finds it there as a choice, tries it with one click and goes back wi
 A setup is a list of settings that Desktopus already knows. It names the device it is for, its author, and what it does in a sentence.
 
 **Firmware is not among them.** Nobody can tell from the outside that a firmware file is harmless, and a bad one can end a device for
-good. Desktopus never installs firmware, neither from a maker nor from a person.
+good. So a shared setup can never hold or start firmware, whoever made it. People who want custom firmware get it on a separate path with
+[its own rules](firmware.md).
 
 ## How a setup is checked
 

@@ -80,7 +80,8 @@ A device without its own 3D model shows a plain body. To make one, follow
 
 ## Never
 
-- Send firmware, bootloader, reset, erase or pairing commands, not even to see what they do.
+- Send firmware, bootloader, reset, erase or pairing commands, not even to see what they do. Desktopus is open to custom firmware, but
+  that does not allow you to try it: read [docs/firmware.md](docs/firmware.md), and plan it with the maintainer before writing any code.
 - Use vendor commands on a camera, or change any OBS filter whose name does not start with "Desktopus" (or "Setel", the app's old name).
 - Try unknown command numbers on a real device. Many are writes.
 - Write bytes you do not understand. Read, change what you know, send the rest back.

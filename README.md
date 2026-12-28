@@ -14,12 +14,16 @@ moves on.
 The devices themselves are simple: a setting is a few bytes over USB. So we work out those bytes once, write them down in the
 open, and add the device here. After that nobody needs the maker's app for it again.
 
+You bought the device. What controls it, and what runs inside it, should be up to you.
+
 Desktop plus octopus: one body, many arms, and each arm holds a device.
 
 - **Light.** Written in Rust. No browser inside. In the tray it uses about 15 MB of memory and no processor time, with its window open about 30 to 50 MB.
 - **Private.** Works offline. No account, no tracking, no server of ours. It only asks GitHub whether there is a new version, and you can turn that off.
-- **Careful.** Saves a backup before the first change, reads changes back, and never touches firmware.
+- **Careful.** Saves a backup before the first change and reads changes back. Changing settings never touches firmware.
 - **Open.** MIT licence. A device is one data file that anyone can add.
+- **Yours, all the way down.** Your device, your software, and one day your firmware too. Not in the app yet, but the door is open, with the
+  risk and the way back told first: [custom firmware](docs/firmware.md).
 
 ## What it can do
 
@@ -139,6 +143,9 @@ before anything reaches it: [the plan](docs/sharing-setups.md).
 5. A guided recorder for unknown devices: change one setting at a time in the
    vendor app and Desktopus works out the command. The method comes from usb-rea.
 
+**Custom firmware, for those who want it.** Always your choice, never by itself, and always with a clear answer to "can I go back?":
+[the rules and the steps](docs/firmware.md).
+
 ## Build
 
 Needs [Rust](https://rustup.rs) and, on Windows, the MSVC build tools. On Linux, install the packages listed in
@@ -157,7 +164,8 @@ More for developers is in [CONTRIBUTING.md](CONTRIBUTING.md).
 How the project keeps harmful code out, and how to report a problem: [SECURITY.md](SECURITY.md).
 
 - Device files hold data only. They cannot add commands.
-- Only listed settings are ever written. Firmware update, reset and bootloader commands of devices are not used.
+- Only listed settings are ever written. Firmware update, reset and bootloader commands of devices are not used. If custom firmware comes,
+  it stays apart from settings and follows [its own rules](docs/firmware.md).
 - Monitors: ten standard settings and nothing else. Power and factory reset are not in the code.
 - Models nobody has tested ask for permission before the first change.
 

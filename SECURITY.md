@@ -16,6 +16,7 @@ The newest version is the one that gets fixes.
 - Its windows show only the app's own pages, and can only call the app's own commands.
 - Device files, 3D models, equalizer presets and LUTs are data. They are checked when they come in, and none of them can run anything.
 - Settings are saved before the first change. Firmware, bootloader and reset commands are not in the code.
+  Should that change for people who want custom firmware, [these rules](docs/firmware.md) apply. No device file or shared file will ever be able to start it.
 
 ## Updates
 
