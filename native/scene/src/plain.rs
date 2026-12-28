@@ -56,6 +56,7 @@ pub fn build(kind: &str, a: &About) -> Made {
         "pad" => pad(a), "tablet" => tablet(a), "monitor" => monitor(a),
         // The front is full of sockets and knobs, so it is made like the real ones.
         "interface" => { let mut made = crate::desk::build(&crate::files::BODIES["interface"], &crate::files::BODIES["interface"]["finishes"]["Black"], None, Some(a.body)); made.fit = Some(([1.6, 0.95], [0.0, 0.38, 0.0])); made }
+        "laptop" => { let b = &crate::files::BODIES["laptop"]; crate::desk::build(b, &b["finishes"]["Silver"], None, Some(a.body)) }
         _ => other(a),
     }
 }

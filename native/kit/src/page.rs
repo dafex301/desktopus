@@ -31,7 +31,7 @@ impl Services {
 pub struct Device {
     /// The same every time for this physical thing.
     pub id: String,
-    /// keyboard mouse controller headset mic webcam interface speaker monitor pad tablet other
+    /// keyboard mouse controller headset mic webcam interface speaker monitor laptop pad tablet other
     pub kind: String,
     pub name: String,
     pub maker: String,
@@ -179,6 +179,8 @@ impl Post {
     /// `send` gets the number of the page.
     pub fn new(to: u64, send: Arc<dyn Fn(u64, Mail) + Send + Sync>) -> Self { Self { to, send } }
     pub fn send<T: Any + Send>(&self, data: T) { (self.send)(self.to, Box::new(data)); }
+    /// For a page inside a page: `wrap` marks the mail before it goes to the page around it.
+    pub fn inside(&self, wrap: impl Fn(Mail) -> Mail + Send + Sync + 'static) -> Self { let out = self.send.clone(); Self { to: self.to, send: Arc::new(move |to, mail| out(to, wrap(mail))) } }
     pub fn after<T: Any + Send>(&self, wait: Duration, data: T) {
         let post = self.clone();
         later(wait, move || post.send(data));

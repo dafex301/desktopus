@@ -3,6 +3,23 @@
 What is new for people who use Desktopus. The entry of a version is also the text the app shows under "What's new", so it holds
 only headings (three #) and bullets. New lines go under "Unreleased", and `node tools/version.mjs 0.2.0` gives them their number.
 
+## Unreleased
+
+### New
+
+- A MacBook is now one device, with its own 3D model and everything that is built into it: the keyboard light, the camera and the microphone.
+- MacBook keyboard light: brightness, whether it follows the room, and when it goes out. Apple has no official way for this, so Desktopus asks first, and an update of macOS can break it.
+- On a Mac, the live picture of a camera, and the level and mute of a microphone.
+
+### Better
+
+- The icon in the menu bar of a Mac is white or black, like the ones beside it.
+
+### Fixed
+
+- On a Mac, inner parts of the computer such as als-temp and cma are no longer offered as devices.
+- On a Mac, Desktopus can ask for the camera and the microphone. Before, macOS refused without a question.
+
 ## 0.1.3 - 2026-12-28
 
 ### Better

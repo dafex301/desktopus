@@ -19,13 +19,14 @@ const HELP: &str = "desktopus <command>, prints JSON
 
 /// Reads only, and turns nothing on.
 fn studio(engine: &Engine) -> Result<Vec<serde_json::Value>> {
-    use desktopus_core::studio::{camera, devices, microphone, Kind};
+    use desktopus_core::studio::{camera, devices, keyboard, microphone, Kind};
     let read = |d: &desktopus_core::studio::Device| match d.kind {
         Kind::Camera => camera::read(engine.store.home(), &d.key).map(|s| serde_json::json!(s)),
         Kind::Microphone => microphone::read(engine.store.home(), &d.key).map(|s| serde_json::json!(s)),
     };
     let entry = |d| serde_json::json!({ "device": d, "settings": read(d).unwrap_or_else(|e| e.into()) });
-    Ok(devices()?.iter().map(entry).collect())
+    let light = keyboard::there().then(|| serde_json::json!({ "device": { "name": "Keyboard light" }, "settings": keyboard::read(engine.store.home()).map_or_else(|e| e.into(), |s| serde_json::json!(s)) }));
+    Ok(devices()?.iter().map(entry).chain(light).collect())
 }
 
 fn run() -> Result<String> {

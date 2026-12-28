@@ -47,7 +47,7 @@ the [full list with USB ids](docs/devices.md) and [what works on each kind](docs
 |---|---|
 | Windows 10 and 11 | Works, tested |
 | Linux | Builds and passes its tests. Needs people to try it with real devices |
-| macOS | The code is prepared, nobody has run it yet |
+| macOS | Runs on a MacBook Pro 14-inch (M4 Pro). Its keyboard light, camera and microphone were tried. Other devices still need people to try them on a Mac |
 
 ## Download
 
@@ -59,7 +59,7 @@ Closing the window leaves Desktopus in the tray. The window and its memory are f
 
 **Mac** (from version 0.1.1): open `Desktopus.dmg` and drag Desktopus to Applications. The app is not registered
 with Apple, which costs money every year, so macOS stops it the first time. Open it once, then go to System Settings > Privacy & Security, scroll
-down and choose **Open Anyway**. For keyboards and mice, macOS may also ask for Input Monitoring on the same page. It works on Apple and Intel processors with macOS 13 or newer.
+down and choose **Open Anyway**. For keyboards and mice, macOS may also ask for Input Monitoring on the same page, and for the camera or the microphone when you test them. It works on Apple and Intel processors with macOS 13 or newer.
 
 **Linux** (also from 0.1.1): `Desktopus.deb` for Ubuntu 22.04, Debian 12 and newer, `Desktopus.rpm` for Fedora. Both also set the permissions for the devices.
 If you [build it yourself](#build), copy the [device rules](packaging) by hand.

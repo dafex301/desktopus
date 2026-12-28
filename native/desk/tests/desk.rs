@@ -179,3 +179,10 @@ fn settings_look_right() {
         if Path::new("D:/Project/desktopus-work").exists() { preview::save(Path::new(&file), picture); }
     }
 }
+#[test]
+#[cfg(target_os = "macos")]
+fn what_was_once_listed_from_inside_a_mac_does_not_stay_behind() {
+    let old = |id: &str| (id.to_string(), kit::Device { id: id.into(), kind: "keyboard".into(), name: id.into(), ..Default::default() });
+    let known = std::collections::BTreeMap::from(["0000:0000", "05ac:0000", "microphone:any", "camera:any", "05ac:029c"].map(old));
+    assert_eq!(gather(vec![Some(vec![])], &known, &[]).into_iter().map(|d| d.id).collect::<Vec<_>>(), ["05ac:029c"]);
+}

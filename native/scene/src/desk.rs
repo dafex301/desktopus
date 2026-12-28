@@ -18,7 +18,7 @@ fn round(r: f32, d: f32, b: f32, sides: usize) -> Geo { disc(r, d, b, sides).rx(
 pub fn build(s: &Value, paint: &Value, words: Option<&str>, body: Option<&str>) -> Made {
     let mut m = Make::new();
     let root = m.group(ROOT, [0.0; 3]);
-    let (mut made, scale) = match s["kind"].as_str() { Some("webcam") => (webcam(m, root, s, paint), 0.038), Some("mic") => (mic(m, root, s, paint), 0.0142), Some("monitor") => (monitor(m, root, s, paint, words), 0.0052), _ => (audio(m, root, s, paint, body), 0.0175) };
+    let (mut made, scale) = match s["kind"].as_str() { Some("webcam") => (webcam(m, root, s, paint), 0.038), Some("mic") => (mic(m, root, s, paint), 0.0142), Some("monitor") => (monitor(m, root, s, paint, words), 0.0052), Some("laptop") => (crate::laptop::build(m, root, s, paint, body), 0.0074), _ => (audio(m, root, s, paint, body), 0.0175) };
     made.make.nodes[root].scale = Vec3::splat(scale);
     for p in &mut made.make.parts { p.at = p.at.map(|a| a * scale); }
     made

@@ -1,20 +1,21 @@
 use super::*;
 
-const OUT: &str = "D:/Project/desktopus-work/shots/scene";
+/// `SHOTS` says where pictures go.
+fn out() -> String { std::env::var("SHOTS").unwrap_or_else(|_| "D:/Project/desktopus-work/shots/scene".into()) }
 fn device(kind: &str, model3d: &str) -> Device { Device { id: format!("t:{kind}:{model3d}"), kind: kind.into(), name: "Test".into(), model3d: (!model3d.is_empty()).then(|| model3d.into()), ..Default::default() } }
-fn real() -> [Device; 8] {
-    let mut all = [("keyboard", "wobkey-rainy-75"), ("mouse", "vortexseries-ignix-f7"), ("controller", "8bitdo-ultimate-2"), ("webcam", "obsbot-meet-2"), ("mic", "rode-nt-usb-mini"), ("interface", "focusrite-scarlett-solo-3"), ("monitor", "aoc-24g4"), ("monitor", "aoc-u27g4xm")].map(|(k, m)| device(k, m));
+fn real() -> [Device; 9] {
+    let mut all = [("keyboard", "wobkey-rainy-75"), ("mouse", "vortexseries-ignix-f7"), ("controller", "8bitdo-ultimate-2"), ("webcam", "obsbot-meet-2"), ("mic", "rode-nt-usb-mini"), ("interface", "focusrite-scarlett-solo-3"), ("monitor", "aoc-24g4"), ("monitor", "aoc-u27g4xm"), ("laptop", "macbook-pro-14")].map(|(k, m)| device(k, m));
     let file: Value = serde_json::from_str(include_str!("../../../core/devices/wobkey-rainy-75.json")).unwrap();
     all[0].model = json!({ "keys": file["keyboard"]["keys"] });
     all[2].model = json!({ "labels": "nintendo", "buttons": 22 });
-    for m in &mut all[6..] { m.words = Some("AOC".into()); }
+    for m in &mut all[6..8] { m.words = Some("AOC".into()); }
     all
 }
 fn built(d: &Device) -> Live { let look = resolve(d, &Memory::empty()); assert_eq!(look.exact, d.model3d.is_some()); Live::build(&look, d).unwrap() }
 fn shot(w: usize, h: usize, angle: Angle) -> Shot { Shot { w, h, rect: soft::Rect { x: 0.0, y: h as f32 * 0.016, w: w as f32, h: h as f32 * 0.752 }, angle, zoom: 1.0, pan: [0.0; 2] } }
 fn save(name: &str, w: usize, h: usize, px: &[u8]) {
-    std::fs::create_dir_all(OUT).unwrap();
-    let mut e = png::Encoder::new(std::fs::File::create(format!("{OUT}/{name}.png")).unwrap(), w as u32, h as u32);
+    std::fs::create_dir_all(out()).unwrap();
+    let mut e = png::Encoder::new(std::fs::File::create(format!("{}/{name}.png", out())).unwrap(), w as u32, h as u32);
     e.set_color(png::ColorType::Rgba);
     let rgba: Vec<u8> = px.as_chunks::<4>().0.iter().flat_map(|p| [p[2], p[1], p[0], 255]).collect();
     e.write_header().unwrap().write_image_data(&rgba).unwrap();
@@ -149,6 +150,12 @@ fn dressed() {
         ("screen-back", all[7].clone(), "Back", json!({})),
         ("mic", all[4].clone(), "Angle", json!({ "on": false, "level": 100, "picked": "grille" })),
         ("audio", all[5].clone(), "Angle", json!({ "level": 90, "picked": "knob", "light": "#ff3030" })),
+        ("laptop", all[8].clone(), "Angle", json!({ "level": 100, "on": true })),
+        ("laptop-front", all[8].clone(), "Front", json!({ "on": true })),
+        ("laptop-top", all[8].clone(), "Top", json!({ "picked": "mics" })),
+        ("laptop-side", all[8].clone(), "Side", json!({})),
+        ("laptop-back", all[8].clone(), "Back", json!({})),
+        ("laptop-picked", all[8].clone(), "Angle", json!({ "picked": "keys", "changed": ["camera"], "level": 0 })),
         ("plain-keys", device("keyboard", ""), "Angle", json!({ "light": "rainbow", "level": 100, "picked": "2.3", "held": ["2.4"], "names": { "2.3": "Ä", "4.6": "Volume Up" } })),
         ("plain-pad", device("controller", ""), "Angle", json!({ "picked": "0", "held": ["14", "4"], "values": { "stick_left": [-1, -1], "trigger_left": [1] } })),
         ("plain-pad-under", Device { model: json!({ "buttons": 22, "labels": "playstation" }), ..device("controller", "") }, "Under", json!({ "picked": "18" })),

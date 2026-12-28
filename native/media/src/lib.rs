@@ -2,8 +2,12 @@
 mod audio;
 #[cfg(windows)]
 mod camera;
+#[cfg(target_os = "macos")]
+#[path = "camera_mac.rs"]
+mod camera;
 mod controls;
 mod effects;
+mod laptop;
 pub mod live;
 pub mod looks;
 mod math;

@@ -122,9 +122,25 @@ Object.assign(BODIES, {
       Silver: { body: { color: "#c9ccd1", metalness: 0.7, roughness: 0.4 }, front: "#17181a", knob: "#2a2c30", cap: { color: "#a9adb3", metalness: 0.9, roughness: 0.35 }, mark: "#e4e5e7" },
     },
   },
+  laptop: {
+    kind: "laptop",
+    size: { width: 312.6, height: 15.5, depth: 221.2 },
+    corner: 10,
+    lid: 3.8,
+    feet: 1.6,
+    open: 108,
+    dip: 55,
+    keyboard: { width: 274, depth: 112, from_back: 19 },
+    trackpad: { width: 130, depth: 80, from_front: 3.6 },
+    speakers: { width: 8.75, depth: 110, across: 147.2 },
+    bezel: { sides: 5.5, top: 7, bottom: 16.8, corner: 0 },
+    notch: null,
+    ports: [{ side: "left", from_back: 28, width: 17.5, height: 3.6 }, { side: "left", from_back: 46.3, width: 8.4, height: 2.7 }, { side: "left", from_back: 61, width: 8.4, height: 2.7 }, { side: "left", from_back: 74, width: 3.9, height: 3.9 }, { side: "right", from_back: 27.7, width: 14.7, height: 4.6 }, { side: "right", from_back: 46.3, width: 8.4, height: 2.7 }, { side: "right", from_back: 71, width: 26, height: 2.4 }],
+    finishes: { Silver: { body: { color: "#d3d5d7", metalness: 0.55, roughness: 0.42 }, well: "#040405", key: "#09090b", ink: "#f2f3f5", trackpad: { color: "#cfd1d3", metalness: 0.4, roughness: 0.36 } } },
+  },
 });
 /** The body a file starts from when it does not say. */
-const USUAL = { mouse: "mouse", controller: "controller-offset", keyboard: "keyboard", webcam: "webcam", mic: "mic", monitor: "monitor", interface: "interface" };
+const USUAL = { mouse: "mouse", controller: "controller-offset", keyboard: "keyboard", webcam: "webcam", mic: "mic", monitor: "monitor", interface: "interface", laptop: "laptop" };
 
 // What a field may hold. `axis` names the side of `size` a length belongs to:
 // a new size stretches everything along it.
@@ -151,7 +167,7 @@ const words = pair(text(4), text(4));
 const keys = (rule) => list({ key: true }, 0, 120, rule);
 const colors = (names, inks = []) => Object.fromEntries([...names.map((n) => [n, paint]), ...inks.map((n) => [n, color])]);
 
-const COMMON = { id: text(80), kind: one("mouse", "controller", "keyboard", "webcam", "mic", "monitor", "interface"), extends: text(80), author: text(60), notes: text(300) };
+const COMMON = { id: text(80), kind: one("mouse", "controller", "keyboard", "webcam", "mic", "monitor", "interface", "laptop"), extends: text(80), author: text(60), notes: text(300) };
 const FINISH = {
   mouse: colors(["body", "side", "base", "feet", "wheel", "rim", "accent"]),
   controller: colors(["body", "key", "ring", "seam", "stick", "neck", "dpad", "accent"], ["mark", "face"]),
@@ -160,6 +176,7 @@ const FINISH = {
   mic: colors(["body", "grille", "stand", "knob"], ["mark"]),
   monitor: colors(["body", "back", "stand", "foot", "accent"]),
   interface: colors(["body", "front", "knob", "cap"], ["mark"]),
+  laptop: colors(["body", "well", "key", "trackpad"], ["ink"]),
 };
 const FIELDS = {
   mouse: {
@@ -211,6 +228,13 @@ const FIELDS = {
   interface: {
     size: box({ width: num(60, 500), height: num(20, 150), depth: num(40, 350) }), corner: num(1, 30), rim: num(0.5, 10),
     controls: list(box({ type: one("xlr", "jack", "knob", "button", "light", "line"), name: text(20), label: text(16), at: on(W, H), radius: num(0.5, 25) }), 0, 40),
+  },
+  laptop: {
+    size: box({ width: num(200, 450), height: num(8, 40), depth: num(150, 350) }), corner: num(2, 30), lid: num(2, 12), feet: num(0.2, 5), open: num(70, 150), dip: num(0, 150),
+    keyboard: box({ width: num(150, 420, W), depth: num(60, 180, D), from_back: num(3, 120, D) }), trackpad: box({ width: num(40, 220, W), depth: num(30, 150, D), from_front: num(1, 60, D) }),
+    speakers: off(box({ width: num(2, 60), depth: num(10, 200, D), across: num(60, 220, W) })),
+    bezel: box({ sides: num(1, 40), top: num(1, 40), bottom: num(1, 60), corner: num(0, 20) }), notch: off(box({ width: num(5, 120), height: num(2, 15) })),
+    ports: list(box({ side: one("left", "right"), from_back: num(3, 340, D), width: num(1, 60), height: num(1, 20) }), 0, 20),
   },
 };
 const HEX = /^#[0-9a-f]{6}$/i;

@@ -6,10 +6,10 @@ use std::sync::LazyLock;
 
 /// Bodies for devices without their own model. All sizes in millimetres.
 pub(crate) static BODIES: LazyLock<Value> = LazyLock::new(|| serde_json::from_str(include_str!("../assets/bodies.json")).unwrap());
-const SHIPPED: [(&str, &str); 9] = [
+const SHIPPED: [(&str, &str); 10] = [
     ("8bitdo-ultimate-2", include_str!("../../../ui/models/8bitdo-ultimate-2.json")), ("aoc-24g4", include_str!("../../../ui/models/aoc-24g4.json")), ("aoc-u27g4xm", include_str!("../../../ui/models/aoc-u27g4xm.json")),
     ("example-office-mouse", include_str!("../../../ui/models/example-office-mouse.json")), ("focusrite-scarlett-solo-3", include_str!("../../../ui/models/focusrite-scarlett-solo-3.json")),
-    ("obsbot-meet-2", include_str!("../../../ui/models/obsbot-meet-2.json")), ("rode-nt-usb-mini", include_str!("../../../ui/models/rode-nt-usb-mini.json")),
+    ("macbook-pro-14", include_str!("../../../ui/models/macbook-pro-14.json")), ("obsbot-meet-2", include_str!("../../../ui/models/obsbot-meet-2.json")), ("rode-nt-usb-mini", include_str!("../../../ui/models/rode-nt-usb-mini.json")),
     ("vortexseries-ignix-f7", include_str!("../../../ui/models/vortexseries-ignix-f7.json")), ("wobkey-rainy-75", include_str!("../../../ui/models/wobkey-rainy-75.json")),
 ];
 
@@ -38,7 +38,7 @@ fn pair(a: Rule, b: Rule) -> Rule { Each(vec![a, b]) }
 fn list(of: Rule, least: usize, most: usize) -> Rule { List(Box::new(of), least, most, false) }
 fn off(r: Rule) -> Rule { Off(Box::new(r)) }
 fn keys() -> Rule { list(Key, 0, 120) }
-const KINDS: &[&str] = &["mouse", "controller", "keyboard", "webcam", "mic", "monitor", "interface"];
+const KINDS: &[&str] = &["mouse", "controller", "keyboard", "webcam", "mic", "monitor", "interface", "laptop"];
 const L: &str = "length";
 const W: &str = "width";
 const H: &str = "height";
@@ -55,6 +55,7 @@ fn finish(kind: &str) -> Fields {
         "webcam" => (&["body", "lens", "ring", "clip"], &[]),
         "mic" => (&["body", "grille", "stand", "knob"], &["mark"]),
         "monitor" => (&["body", "back", "stand", "foot", "accent"], &[]),
+        "laptop" => (&["body", "well", "key", "trackpad"], &["ink"]),
         _ => (&["body", "front", "knob", "cap"], &["mark"]),
     };
     let mut all: Fields = paints.iter().map(|n| (*n, Paint(false))).chain(inks.iter().map(|n| (*n, Color))).collect();
@@ -116,6 +117,14 @@ fn fields(kind: &str) -> Fields {
             ("bezel", Fields(vec![("sides", num(1.0, 40.0)), ("top", num(1.0, 40.0)), ("bottom", num(1.0, 60.0))])), ("buttons", num(0.0, 8.0)),
             ("stand", Fields(vec![("shape", One(&["plate", "legs"])), ("width", num(15.0, 200.0)), ("depth", num(10.0, 120.0)), ("length", num(60.0, 400.0)), ("spread", num(5.0, 600.0)), ("thick", num(5.0, 80.0)), ("accent", num(0.0, 300.0)),
                 ("window", off(Fields(vec![("at", pair(num(-60.0, 60.0), num(0.0, 400.0))), ("width", num(6.0, 80.0)), ("height", num(6.0, 150.0))])))])),
+        ],
+        "laptop" => vec![
+            ("size", Fields(vec![(W, num(200.0, 450.0)), (H, num(8.0, 40.0)), (D, num(150.0, 350.0))])), ("corner", num(2.0, 30.0)), ("lid", num(2.0, 12.0)), ("feet", num(0.2, 5.0)), ("open", num(70.0, 150.0)), ("dip", num(0.0, 150.0)),
+            ("keyboard", Fields(vec![("width", len(150.0, 420.0, W)), ("depth", len(60.0, 180.0, D)), ("from_back", len(3.0, 120.0, D))])),
+            ("trackpad", Fields(vec![("width", len(40.0, 220.0, W)), ("depth", len(30.0, 150.0, D)), ("from_front", len(1.0, 60.0, D))])),
+            ("speakers", off(Fields(vec![("width", num(2.0, 60.0)), ("depth", len(10.0, 200.0, D)), ("across", len(60.0, 220.0, W))]))),
+            ("bezel", Fields(vec![("sides", num(1.0, 40.0)), ("top", num(1.0, 40.0)), ("bottom", num(1.0, 60.0)), ("corner", num(0.0, 20.0))])), ("notch", off(Fields(vec![("width", num(5.0, 120.0)), ("height", num(2.0, 15.0))]))),
+            ("ports", list(Fields(vec![("side", One(&["left", "right"])), ("from_back", len(3.0, 340.0, D)), ("width", num(1.0, 60.0)), ("height", num(1.0, 20.0))]), 0, 20)),
         ],
         _ => vec![
             ("size", Fields(vec![(W, num(60.0, 500.0)), (H, num(20.0, 150.0)), (D, num(40.0, 350.0))])), ("corner", num(1.0, 30.0)), ("rim", num(0.5, 10.0)),
