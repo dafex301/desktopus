@@ -29,7 +29,7 @@ pub struct Shared {
     own: Mutex<Vec<OwnLook>>,
     luts: Mutex<HashMap<String, Arc<Lut>>>,
     /// One after the other, so a slow camera is never asked two things at once.
-    pub(crate) queue: Latest,
+    queue: Latest,
     running: Arc<Running>,
 }
 impl Shared {
@@ -61,7 +61,7 @@ impl Source for Studio {
             Device {
                 id: "macbook".into(), kind: "laptop".into(), model3d: model_of("laptop", &format!("{} {}", mac.name, mac.detail)).map(Into::into), name: mac.name, maker: "Apple".into(), connected: true,
                 connection: mac.detail.split(',').next().filter(|d| !d.is_empty()).unwrap_or("Built in").into(),
-                data: json!({ "light": self.0.system.has_light(), "camera": take(Kind::Camera).map(part), "microphone": take(Kind::Microphone).map(part) }), ..Default::default()
+                data: json!({ "camera": take(Kind::Camera).map(part), "microphone": take(Kind::Microphone).map(part) }), ..Default::default()
             }
         });
         Ok(own.into_iter().chain(all.into_iter().map(|d| {
@@ -201,8 +201,8 @@ impl Camera {
         let mut buttons = vec![];
         if on { buttons.push(action("stop", "Stop the camera")); } else if self.shared.system.has_preview() { buttons.push(action("start", "Show my camera").primary().disabled(self.starting)); }
         if compare { buttons.push(action("before", "Show before").pressed(self.before)); }
-        let mut out = vec![Item::own("preview", move |t, w| controls::preview(t, w, picture.clone(), words))];
-        if !buttons.is_empty() { out.push(Item::actions("camera", "", buttons)); }
+        let mut out = vec![Item::own("preview", move |t, w| controls::preview(t, w, picture.clone(), words)).pinned()];
+        if !buttons.is_empty() { out.push(Item::actions("camera", "", buttons).pinned()); }
         if !self.shared.system.has_preview() { out.push(Item::sentence("windows", "Desktopus shows the live picture on Windows and macOS only for now. The test picture shows the look.")); }
         out
     }

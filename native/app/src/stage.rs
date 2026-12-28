@@ -307,7 +307,7 @@ impl App {
         }
         let away = 40.0 * (1.0 - s.ui / 350.0).powi(3);
         let (x, y, wide, high) = if small { (8.0, (w.size.height * 0.42).round(), w.size.width - 16.0, w.size.height * 0.58 - 8.0) } else { (w.size.width - 464.0 + away, 16.0, 448.0, w.size.height - 32.0) };
-        let panel = container(self.view_panel_of(s, t, wide - 32.0)).padding(16).width(wide).height(high).style(move |_: &iced::Theme| iced::widget::container::Style { shadow: shadow(0.22 * seen), ..plate(t.panel, 30.0) });
+        let panel = container(self.view_panel_of(s, t, wide - 32.0, high)).padding(16).width(wide).height(high).style(move |_: &iced::Theme| iced::widget::container::Style { shadow: shadow(0.22 * seen), ..plate(t.panel, 30.0) });
         all.push(pin(iced::widget::opaque(panel)).x((x * w.q).round() / w.q).y(y)).into()
     }
     /// Where to look from, and the finishes of the model.
@@ -320,12 +320,15 @@ impl App {
         }
         container(r).padding(8).style(move |_: &iced::Theme| iced::widget::container::Style { shadow: shadow(0.2 * t.panel.a), ..plate(t.panel, 24.0) }).into()
     }
-    fn view_panel_of(&self, s: &Stage, t: Theme, width: f32) -> Element<'_, Msg> {
+    fn view_panel_of(&self, s: &Stage, t: Theme, width: f32, high: f32) -> Element<'_, Msg> {
         let go = |m: StageMsg| Msg::Stage(m);
         let mut c = column![];
         if s.tabs.len() > 1 { c = c.push(draw::tabs(t, s.tabs.iter().map(|x| (x.label.clone(), x.id == s.tab && s.history.is_none(), go(StageMsg::Tab(x.id.clone())))).collect())); }
         if let Some(n) = &s.notice { c = c.push(space().height(12)).push(draw::notice(t, &n.text, n.action.clone().map(|a| (a, go(StageMsg::Agree))))); }
-        let items = draw::items(t, &s.items, &self.states[0], width - 16.0).map(|m| Msg::Item(Side::Stage, m));
+        let (still, moving) = s.items.split_at(if high >= PIN { s.items.iter().take_while(|i| i.pinned).count() } else { 0 });
+        let rows = |list| draw::items(t, list, &self.states[0], width - 16.0).map(|m| Msg::Item(Side::Stage, m));
+        if !still.is_empty() { c = c.push(container(rows(still)).padding(Padding { top: 22.0, bottom: 8.0, left: 8.0, right: 8.0 })); }
+        let items = rows(moving);
         c = c.push(draw::scroll(t, container(items).padding(Padding { top: 22.0, bottom: 22.0, left: 8.0, right: 8.0 })).id(iced::widget::Id::new("items")).width(Fill).height(Fill));
         let square = |d: &'static str, m: StageMsg| button(container(icon::icon(d, 24.0, t.text)).center(48)).padding(0).on_press(go(m)).style(move |_: &iced::Theme, _| paint(t.surface, t.text, 16.0, false));
         let mut foot = row![square(icon::TRASH, StageMsg::Remove)].spacing(8);
@@ -338,6 +341,8 @@ impl App {
     }
 }
 
+/// From this height of the panel on, the picture of a camera leaves enough room for what changes it.
+const PIN: f32 = 640.0;
 fn when(ms: u64) -> String { chrono::DateTime::from_timestamp_millis(ms as i64).map_or(String::new(), |t| t.with_timezone(&chrono::Local).format("%-d %B %Y, %H:%M").to_string()) }
 fn history(list: &[Backup]) -> Vec<Item> {
     let mut out = vec![Item::actions("save", "Backups", vec![item::action("save", "Save one now")]).note("Desktopus also saves one before it changes anything.")];

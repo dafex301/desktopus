@@ -1,14 +1,12 @@
-//! Cameras, microphones and the keyboard light on macOS. Listing turns nothing on and asks for no permission.
-use super::keyboard::{Glow, Light};
+//! Cameras and microphones on macOS. Listing turns nothing on and asks for no permission.
 use super::microphone::{Level, Microphone};
 use super::{Device, Kind, Mac};
 use crate::Result;
 use objc2::msg_send;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyClass, AnyObject, Sel};
-use objc2::sel;
+use objc2::runtime::AnyClass;
 use objc2_av_foundation::{AVCaptureDevice, AVMediaTypeVideo};
-use objc2_foundation::{NSBundle, NSData, NSString};
+use objc2_foundation::{NSData, NSString};
 use std::ffi::{c_char, c_void, CString};
 use std::ptr::null_mut;
 
@@ -181,88 +179,6 @@ fn cameras() -> Vec<Device> {
         .collect()
 }
 
-// ---- the keyboard light ----
-
-/// Apple's own client for the light under the keys, the one Control Center uses. It is not documented, so it can change or
-/// go with any update of macOS: everything is looked up while the program runs, and without it there is no such control.
-struct Keys {
-    client: Retained<AnyObject>,
-    id: u64,
-}
-impl Keys {
-    fn find() -> Option<Self> {
-        let place = NSString::from_str("/System/Library/PrivateFrameworks/CoreBrightness.framework");
-        let class = unsafe {
-            if !NSBundle::bundleWithPath(&place)?.load() {
-                return None;
-            }
-            AnyClass::get(c"KeyboardBrightnessClient")?
-        };
-        // Name, what it takes and what it gives. One that changed is as good as gone.
-        let known: [(Sel, &str); 9] = [
-            (sel!(copyKeyboardBacklightIDs), "@@:"),
-            (sel!(isKeyboardBuiltIn:), "B@:Q"),
-            (sel!(brightnessForKeyboard:), "f@:Q"),
-            (sel!(setBrightness:forKeyboard:), "B@:fQ"),
-            (sel!(isAutoBrightnessEnabledForKeyboard:), "B@:Q"),
-            (sel!(enableAutoBrightness:forKeyboard:), "B@:BQ"),
-            (sel!(idleDimTimeForKeyboard:), "d@:Q"),
-            (sel!(setIdleDimTime:forKeyboard:), "B@:dQ"),
-            (sel!(isBacklightSuppressedOnKeyboard:), "B@:Q"),
-        ];
-        for (name, shape) in known {
-            let method = class.instance_method(name)?;
-            let mut own = method.return_type().to_string_lossy().into_owned();
-            for i in 0..method.arguments_count() {
-                own += &method.argument_type(i)?.to_string_lossy();
-            }
-            // BOOL is a char on Macs with an Intel processor.
-            if own.replace('c', "B") != shape {
-                return None;
-            }
-        }
-        unsafe {
-            let client: Option<Retained<AnyObject>> = msg_send![class, new];
-            let client = client?;
-            let ids: Option<Retained<objc2_foundation::NSArray<objc2_foundation::NSNumber>>> = msg_send![&*client, copyKeyboardBacklightIDs];
-            let id = ids?.iter().map(|n| n.as_u64()).find(|id| msg_send![&*client, isKeyboardBuiltIn: *id])?;
-            Some(Self { client, id })
-        }
-    }
-}
-fn took(ok: bool) -> Result<()> {
-    if ok { Ok(()) } else { Err("macOS did not take the change to the keyboard light".into()) }
-}
-impl Light for Keys {
-    fn now(&self) -> Result<Glow> {
-        let (c, id) = (&*self.client, self.id);
-        unsafe {
-            let level: f32 = msg_send![c, brightnessForKeyboard: id];
-            let rest: f64 = msg_send![c, idleDimTimeForKeyboard: id];
-            let auto: bool = msg_send![c, isAutoBrightnessEnabledForKeyboard: id];
-            Ok(Glow { percent: (level * 100.0).round().clamp(0.0, 100.0) as u8, auto, rest: rest.round().max(0.0) as u32 })
-        }
-    }
-    fn bright_room(&self) -> bool {
-        unsafe { msg_send![&*self.client, isBacklightSuppressedOnKeyboard: self.id] }
-    }
-    fn set_percent(&self, percent: u8) -> Result<()> {
-        took(unsafe { msg_send![&*self.client, setBrightness: f32::from(percent) / 100.0, forKeyboard: self.id] })
-    }
-    fn set_auto(&self, on: bool) -> Result<()> {
-        took(unsafe { msg_send![&*self.client, enableAutoBrightness: on, forKeyboard: self.id] })
-    }
-    fn set_rest(&self, seconds: u32) -> Result<()> {
-        took(unsafe { msg_send![&*self.client, setIdleDimTime: f64::from(seconds), forKeyboard: self.id] })
-    }
-}
-pub fn has_light() -> bool {
-    Keys::find().is_some()
-}
-pub fn with_light<T>(job: impl FnOnce(&dyn Light) -> Result<T>) -> Result<T> {
-    job(&Keys::find().ok_or("This version of macOS has no keyboard light that Desktopus can reach")?)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -284,9 +200,6 @@ mod tests {
             if d.kind == Kind::Microphone && d.hardware {
                 assert!(with_microphone(&d.path, |m| m.level()).unwrap().percent <= 100);
             }
-        }
-        if has_light() {
-            assert!(with_light(|l| l.now()).unwrap().percent <= 100);
         }
     }
 }

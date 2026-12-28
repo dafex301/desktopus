@@ -3,7 +3,7 @@
 use crate::looks::{Painter, Picture, Wish};
 use desktopus_core::store::Store;
 use desktopus_core::studio::obs::{Applied, Effects, Obs, Status};
-use desktopus_core::studio::{self, Device, Kind, Mac, camera, keyboard, look, microphone};
+use desktopus_core::studio::{self, Device, Kind, Mac, camera, look, microphone};
 use kit::iced::widget::image::Handle;
 use kit::{Post, Result};
 use std::path::PathBuf;
@@ -51,10 +51,6 @@ pub trait System: Send + Sync {
     fn has_peak(&self) -> bool { true }
     /// The MacBook this is, if it is one, with everything that is built into it on one page.
     fn macbook(&self) -> Option<Mac> { None }
-    fn has_light(&self) -> bool { false }
-    fn light_read(&self) -> Result<keyboard::State> { Err("This computer has no keyboard light".into()) }
-    fn light_set(&self, _: keyboard::Change) -> Result<keyboard::State> { self.light_read() }
-    fn light_restore(&self) -> Result<keyboard::State> { self.light_read() }
     fn open_microphone(&self, key: &str) -> Result<Box<dyn Ear>>;
 }
 
@@ -99,10 +95,6 @@ impl System for Real {
     fn obs_virtual_camera(&self, on: bool) -> Result<Status> { self.obs(|o| o.virtual_camera(on)) }
     fn has_peak(&self) -> bool { cfg!(windows) }
     fn macbook(&self) -> Option<Mac> { studio::macbook() }
-    fn has_light(&self) -> bool { keyboard::there() }
-    fn light_read(&self) -> Result<keyboard::State> { let _one = lock(&self.device); keyboard::read(&self.home) }
-    fn light_set(&self, change: keyboard::Change) -> Result<keyboard::State> { let _one = lock(&self.device); keyboard::set(&self.home, change) }
-    fn light_restore(&self) -> Result<keyboard::State> { let _one = lock(&self.device); keyboard::put_back(&self.home) }
     fn has_preview(&self) -> bool { cfg!(any(windows, target_os = "macos")) }
     #[cfg(any(windows, target_os = "macos"))]
     fn open_camera(&self, key: &str) -> Result<Box<dyn Pictures>> { Ok(Box::new(crate::camera::Camera::open(&self.path(key)?)?)) }

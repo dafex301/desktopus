@@ -47,7 +47,7 @@ the [full list with USB ids](docs/devices.md) and [what works on each kind](docs
 |---|---|
 | Windows 10 and 11 | Works, tested |
 | Linux | Builds and passes its tests. Needs people to try it with real devices |
-| macOS | Runs on a MacBook Pro 14-inch (M4 Pro). Its keyboard light, camera and microphone were tried. Other devices still need people to try them on a Mac |
+| macOS | Runs on a MacBook Pro 14-inch (M4 Pro). Its camera and microphone were tried. Other devices still need people to try them on a Mac |
 
 ## Download
 

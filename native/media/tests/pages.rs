@@ -298,7 +298,7 @@ fn an_own_look_stays_until_the_program_ends() {
 
 fn macbook() -> (Arc<Computer>, Studio, Vec<Device>) {
     let computer = computer();
-    *computer.light.lock().unwrap() = Some(desktopus_core::studio::keyboard::Glow { percent: 28, auto: true, rest: 0 });
+    computer.macbook.store(true, SeqCst);
     let source = Studio::new(computer.clone());
     let list = source.list().unwrap();
     (computer, source, list)
@@ -310,9 +310,9 @@ fn a_macbook_is_one_device_with_all_that_is_built_in() {
     assert_eq!(list[0].model3d.as_deref(), Some("macbook-pro-14"));
     let mut d = desk("macbook");
     let mut p = d.with(false, |cx| source.open(&list[0], cx));
-    assert_eq!(p.tabs().iter().map(|t| t.id).collect::<Vec<_>>(), ["keyboard", "camera", "microphone"]);
-    until(&mut d, &mut *p, |p| item(p, "keyboard", "light").is_some() && item(p, "microphone", "microphone:level").is_some());
-    // Every name is there once on its tab, and nothing leads to a tab that is not there.
+    assert_eq!(p.tabs().iter().map(|t| t.id).collect::<Vec<_>>(), ["look", "color", "obs", "microphone"]);
+    until(&mut d, &mut *p, |p| item(p, "microphone", "microphone:level").is_some());
+    // Every name is there once on its tab.
     for t in p.tabs() {
         let mut ids = vec![];
         fn all(items: &[kit::Item], ids: &mut Vec<String>) { for i in items { ids.push(i.id.clone()); if let K::Select { items, .. } | K::Fold { items, .. } | K::Switch { items, .. } = &i.kind { all(items, ids); } } }
@@ -321,7 +321,6 @@ fn a_macbook_is_one_device_with_all_that_is_built_in() {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), n, "{}", t.id);
-        assert!(!ids.iter().any(|i| i.ends_with(":go")));
     }
     // Nothing was changed or turned on by looking.
     assert!(!computer.said().iter().any(|c| c.contains("_set")) && !computer.camera_on.load(SeqCst) && !computer.microphone_on.load(SeqCst));
@@ -329,32 +328,6 @@ fn a_macbook_is_one_device_with_all_that_is_built_in() {
     d.event(&mut *p, "microphone:meter", pick(""));
     assert_eq!(item(&*p, "microphone", "microphone:meter").unwrap().note, "The microphone is off.");
     assert!(!computer.said().contains(&"microphone_peak".into()));
-}
-#[test]
-fn the_keyboard_light_needs_a_yes_and_goes_back() {
-    let (computer, source, list) = macbook();
-    let mut d = desk("macbook-light");
-    let mut p = d.with(false, |cx| source.open(&list[0], cx));
-    until(&mut d, &mut *p, |p| p.notice("keyboard").is_some());
-    assert!(p.notice("camera").is_none() && p.quick().iter().all(|i| i.id != "steps"));
-    d.event(&mut *p, "light", Event::Release(60.0));
-    assert!(!p.unsaved() && item(&*p, "keyboard", "light").unwrap().disabled);
-    d.with(false, |cx| p.agree("keyboard", cx));
-    assert!(p.notice("keyboard").is_none());
-    d.event(&mut *p, "light", Event::Release(60.0));
-    d.event(&mut *p, "rest", pick("30"));
-    d.event(&mut *p, "auto", Event::Toggle(false));
-    until(&mut d, &mut *p, |p| !p.unsaved() && !p.tabs()[0].reset.as_ref().unwrap().disabled);
-    let mut said: Vec<String> = computer.said().into_iter().filter(|c| c.starts_with("light_")).collect();
-    said.sort();
-    assert_eq!(said, ["light_set Auto(false)", "light_set Percent(60)", "light_set Rest(30)"]);
-    assert_eq!((value(&*p, "keyboard", "light"), p.scene().level), (60.0, Some(60.0)));
-    d.event(&mut *p, "steps", pick("25"));
-    until(&mut d, &mut *p, |p| !p.unsaved());
-    assert_eq!(computer.light.lock().unwrap().unwrap().percent, 25);
-    d.with(false, |cx| p.reset("keyboard", cx));
-    until(&mut d, &mut *p, |p| !p.unsaved());
-    assert!(computer.said().contains(&"light_restore".into()));
 }
 #[test]
 fn the_pages_inside_a_macbook_get_their_own_mail() {
@@ -371,15 +344,19 @@ fn the_pages_inside_a_macbook_get_their_own_mail() {
     until(&mut d, &mut *p, |p| labels(p, "microphone", "microphone:test") == ["Stop the microphone"]);
     d.with(false, |cx| p.hidden(cx));
     wait(|| !computer.camera_on.load(SeqCst) && !computer.microphone_on.load(SeqCst));
+    // The picture stays in place above what changes it, and the way to other apps is a tab.
+    for tab in ["look", "color"] { assert_eq!(p.items(tab).iter().take_while(|i| i.pinned).map(|i| &*i.id).collect::<Vec<_>>(), ["camera:preview", "camera:camera"]); }
+    d.event(&mut *p, "camera:go", pick("go"));
+    assert!(d.asks.iter().any(|a| matches!(a, Ask::Tab(t) if t == "obs")));
     // A look is chosen and goes again.
     d.event(&mut *p, "camera:looks", pick("noir"));
-    assert_eq!(p.tabs()[1].reset.as_ref().map(|r| r.disabled), Some(false));
-    d.with(false, |cx| p.reset("camera", cx));
-    assert_eq!(p.tabs()[1].reset.as_ref().map(|r| r.disabled), Some(true));
+    assert_eq!(p.tabs()[0].reset.as_ref().map(|r| r.disabled), Some(false));
+    d.with(false, |cx| p.reset("look", cx));
+    assert_eq!(p.tabs()[0].reset.as_ref().map(|r| r.disabled), Some(true));
     // In the tray there is nothing of the camera.
     let mut p = d.with(true, |cx| source.open(&list[0], cx));
     until(&mut d, &mut *p, |p| p.quick().iter().any(|i| i.id == "microphone:mute"));
-    assert_eq!(p.tabs().len(), 2);
+    assert_eq!(p.tabs().len(), 1);
 }
 
 fn draw(p: &dyn Page, tab: &str, name: &str, high: f32) {
@@ -446,11 +423,11 @@ fn real_macbook() {
     let mac = list.iter().find(|d| d.kind == "laptop").expect("no MacBook");
     let mut d = desk("real-macbook");
     let mut p = d.with(false, |cx| source.open(mac, cx));
-    until(&mut d, &mut *p, |p| item(p, "keyboard", "light").is_some() && item(p, "microphone", "microphone:level").is_some());
+    until(&mut d, &mut *p, |p| item(p, "microphone", "microphone:level").is_some());
     d.until(&mut *p, 800, |_| false);
-    println!("{}, {}: light {}%, input {}%", mac.name, mac.connection, value(&*p, "keyboard", "light"), value(&*p, "microphone", "microphone:level"));
+    println!("{}, {}: input {}%", mac.name, mac.connection, value(&*p, "microphone", "microphone:level"));
     let Ok(folder) = std::env::var("SHOTS") else { return };
-    for t in p.tabs() { kit::preview::save(&std::path::Path::new(&folder).join(format!("macbook-{}.png", t.id)), kit::preview::panel(&*p, t.id, &Default::default(), "#A48BDB", true, if t.id == "camera" { 1250.0 } else { 640.0 })); }
+    for t in p.tabs() { kit::preview::save(&std::path::Path::new(&folder).join(format!("macbook-{}.png", t.id)), kit::preview::panel(&*p, t.id, &Default::default(), "#A48BDB", true, if t.id == "microphone" { 640.0 } else { 1250.0 })); }
 }
 
 /// Turns the first camera on for three seconds. Its light has to go on, and off again at the end.

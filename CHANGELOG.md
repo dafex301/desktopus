@@ -7,12 +7,12 @@ only headings (three #) and bullets. New lines go under "Unreleased", and `node 
 
 ### New
 
-- A MacBook is now one device, with its own 3D model and everything that is built into it: the keyboard light, the camera and the microphone.
-- MacBook keyboard light: brightness, whether it follows the room, and when it goes out. Apple has no official way for this, so Desktopus asks first, and an update of macOS can break it.
+- A MacBook is now one device, with its own 3D model and its built-in camera and microphone.
 - On a Mac, the live picture of a camera, and the level and mute of a microphone.
 
 ### Better
 
+- The picture of a camera stays in view while you change its look, color or settings.
 - The icon in the menu bar of a Mac is white or black, like the ones beside it.
 
 ### Fixed

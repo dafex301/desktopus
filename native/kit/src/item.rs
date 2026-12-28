@@ -70,6 +70,8 @@ pub struct Item {
     pub disabled: bool,
     /// A part of the 3D model. The row and the model then show the same number.
     pub part: Option<String>,
+    /// For the first items of a tab: they stay in place while the rest scrolls, where the window is high enough.
+    pub pinned: bool,
     pub kind: Kind,
 }
 
@@ -93,7 +95,7 @@ pub fn plain(v: f64) -> String {
 
 impl Item {
     pub fn new(id: impl Into<String>, label: impl Into<String>, kind: Kind) -> Self {
-        Self { id: id.into(), label: label.into(), note: String::new(), disabled: false, part: None, kind }
+        Self { id: id.into(), label: label.into(), note: String::new(), disabled: false, part: None, pinned: false, kind }
     }
     pub fn slider(id: impl Into<String>, label: impl Into<String>, value: f64, range: std::ops::RangeInclusive<f64>, step: f64) -> Self {
         Self::new(id, label, Kind::Slider { value, min: *range.start(), max: *range.end(), step, show: Rc::new(plain) })
@@ -144,6 +146,7 @@ impl Item {
 
     pub fn note(mut self, note: impl Into<String>) -> Self { self.note = note.into(); self }
     pub fn disabled(mut self, on: bool) -> Self { self.disabled = on; self }
+    pub fn pinned(mut self) -> Self { self.pinned = true; self }
     pub fn part(mut self, part: impl Into<String>) -> Self { self.part = Some(part.into()); self }
 }
 

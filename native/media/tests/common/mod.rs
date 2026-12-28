@@ -7,7 +7,6 @@ use desktopus_core::store::Store;
 use desktopus_core::studio::camera::{self, Control};
 use desktopus_core::studio::microphone::{self, Level};
 use desktopus_core::studio::obs::{Applied, Effects, Status};
-use desktopus_core::studio::keyboard::{Change, Glow, State};
 use desktopus_core::studio::{Device, Kind, Mac};
 use kit::item::Item;
 use kit::page::Page;
@@ -80,8 +79,8 @@ pub struct Computer {
     /// Pulls the plug.
     pub unplugged: Arc<AtomicBool>,
     pub busy: AtomicBool,
-    /// Set: the computer is a MacBook with this light under its keys.
-    pub light: Mutex<Option<Glow>>,
+    /// The computer is a MacBook.
+    pub macbook: AtomicBool,
 }
 pub fn computer() -> Arc<Computer> {
     let c = |id: &str, name: &str, min, max, step, value, auto: Option<bool>| Control { id: id.into(), name: name.into(), min, max, step, default: value, value, auto: auto == Some(true), can_auto: auto.is_some(), can_manual: true };
@@ -122,15 +121,7 @@ impl System for Computer {
         Ok(vec![make("camera:1", "Demo Stream Camera", Kind::Camera, true), make("microphone:1", "Desktop Microphone (Mini)", Kind::Microphone, true), make("camera:2", "OBS Virtual Camera", Kind::Camera, true), make("microphone:any", "Microphone", Kind::Microphone, false)])
     }
     fn has_peak(&self) -> bool { self.macbook().is_none() }
-    fn macbook(&self) -> Option<Mac> { self.light.lock().unwrap().map(|_| Mac { name: "MacBook Pro".into(), detail: "14-inch, Nov 2024".into() }) }
-    fn has_light(&self) -> bool { self.macbook().is_some() }
-    fn light_read(&self) -> Result<State> { Ok(State { glow: self.light.lock().unwrap().ok_or("It is gone")?, bright_room: false, saved: self.said().iter().any(|c| c.starts_with("light_set")) }) }
-    fn light_set(&self, c: Change) -> Result<State> {
-        self.call(format!("light_set {c:?}"));
-        if let Some(g) = self.light.lock().unwrap().as_mut() { match c { Change::Percent(p) => g.percent = p, Change::Auto(on) => g.auto = on, Change::Rest(s) => g.rest = s } }
-        self.light_read()
-    }
-    fn light_restore(&self) -> Result<State> { self.call("light_restore"); self.light_read() }
+    fn macbook(&self) -> Option<Mac> { self.macbook.load(SeqCst).then(|| Mac { name: "MacBook Pro".into(), detail: "14-inch, Nov 2024".into() }) }
     fn camera_read(&self, _: &str) -> Result<camera::State> { self.call("camera_read"); self.camera() }
     fn camera_set(&self, _: &str, id: &str, value: i32, auto: bool) -> Result<camera::State> {
         self.call(format!("camera_set {id} {value} {auto}"));

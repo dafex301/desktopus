@@ -1,7 +1,6 @@
 //! Cameras and microphones. Hardware settings go through the system's standard
 //! interfaces only, and looks and effects are handed to OBS Studio.
 pub mod camera;
-pub mod keyboard;
 pub mod look;
 pub mod microphone;
 pub mod obs;
