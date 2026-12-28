@@ -536,9 +536,10 @@ impl App {
     }
     fn item_event(&mut self, side: Side, id: String, e: Event) -> Task<Msg> {
         match side {
-            Side::Stage => match self.stage.as_ref().map(|s| (s.page, s.history.is_some())) {
-                Some((_, true)) => self.history_event(&id, e),
-                Some((page, false)) => self.with(page, |p, cx| p.event(&id, e, cx)),
+            Side::Stage => match self.stage.as_ref().map(|s| (s.page, s.custom, s.history.is_some())) {
+                Some((_, true, _)) => self.custom_event(&id),
+                Some((_, _, true)) => self.history_event(&id, e),
+                Some((page, ..)) => self.with(page, |p, cx| p.event(&id, e, cx)),
                 None => Task::none(),
             },
             Side::Tray => { let Some(page) = self.panel.page else { return Task::none() }; self.panel.touched = true; self.with(page, |p, cx| p.event(&id, e, cx)) }

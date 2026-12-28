@@ -82,7 +82,7 @@ test("only the workflows we know exist, and only they get more than reading", ()
 });
 
 test("what AI assistants are told keeps its limits", () => {
-  for (const f of ["AGENTS.md", "docs/ai-guide.md"]) {
+  for (const f of ["AGENTS.md", "docs/ai-guide.md", "docs/ai-customize.md"]) {
     const text = read(f);
     assert.match(text, /## Never\r?\n/, f);
     assert.match(text, /firmware, bootloader, reset, erase or pairing/, f);

@@ -5,6 +5,7 @@ device" or "add my device". This file says how to do that safely.
 
 **Is Desktopus installed, and does the user only want their own device to work?** Then you need nothing from this repository. Run
 `Desktopus guide` with the installed program (the file the app runs from) and follow it. The same text is in [docs/ai-guide.md](docs/ai-guide.md).
+Does the device work already, and they want more from it? `Desktopus guide customize`, or [docs/ai-customize.md](docs/ai-customize.md).
 Go on here when you work on the code or want the device to become part of the app.
 
 `core/devices` is the device database: one JSON file per device. The app itself

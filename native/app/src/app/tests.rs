@@ -110,7 +110,14 @@ fn the_window_from_start_to_end() {
     let page = t.app.stage.as_ref().unwrap().page;
     let _ = t.app.update(Msg::Item(Side::Stage, draw::Msg::Slide("dpi".into(), 3200.0)));
     let _ = t.app.update(Msg::Item(Side::Stage, draw::Msg::Release("dpi".into())));
+    t.stage(StageMsg::Custom);
+    t.picture("stage-customize");
+    assert!(t.app.stage.as_ref().unwrap().items.iter().any(|i| i.id == "ai"));
+    let _ = t.app.update(Msg::Item(Side::Stage, draw::Msg::Did("ai".into(), Event::Pick("copy".into()))));
+    assert_eq!(t.app.toast.as_ref().unwrap().text, "Copied. Paste it to your AI assistant.");
+    t.app.toast = None;
     t.stage(StageMsg::Tab("b".into()));
+    assert!(!t.app.stage.as_ref().unwrap().custom, "a tab leads back to the settings");
     t.picture("stage-notice");
     t.stage(StageMsg::Step(1));
     t.picture("stage-next");
@@ -118,6 +125,9 @@ fn the_window_from_start_to_end() {
     let _ = t.app.update(Msg::Dark);
     t.size(760.0, 900.0);
     t.picture("stage-small");
+    t.stage(StageMsg::Custom);
+    t.picture("stage-small-customize");
+    t.stage(StageMsg::Custom);
     t.size(1240.0, 820.0);
     t.stage(StageMsg::Close);
     t.settle();

@@ -159,14 +159,14 @@ function page({ at, title, about, body, crumbs = [], more, color }) {
 ${ld.map((l) => `<script type="application/ld+json">${JSON.stringify(l).replaceAll("<", "\\u003c")}</script>\n`).join("")}<div class="page"${color ? ` style="${tint(color)}"` : ""}>
 <header>
 <a class="logo" href="${P}"><img src="${P}desktopus.svg" width="34" height="34" alt="">Desktopus</a>
-<nav><a href="${P}devices/">Devices</a><a href="${REPO}">GitHub</a><a class="get" href="${P}#download">Download</a></nav>
+<nav><a href="${P}devices/">Devices</a><a href="${P}customize/">Customize</a><a href="${REPO}">GitHub</a><a class="get" href="${P}#download">Download</a></nav>
 </header>
 <main>
 ${crumbs.length > 1 ? `<nav class="crumbs" aria-label="You are here">${crumbs.map(([name, to], i) => (i < crumbs.length - 1 ? `<a href="${P}${to}">${h(name)}</a>` : `<span>${h(name)}</span>`)).join("")}</nav>\n` : ""}${body}
 </main>
 <footer>
 <p>Desktopus is free and open source under the MIT licence. It is not affiliated with any device maker. Product names belong to their owners.</p>
-<nav><a href="${P}devices/">All devices</a><a href="${REPO}/blob/main/docs/adding-a-device.md">Add a device</a><a href="${REPO}/blob/main/CHANGELOG.md">What is new</a><a href="${REPO}/blob/main/SECURITY.md">Security</a></nav>
+<nav><a href="${P}devices/">All devices</a><a href="${P}customize/">Customize</a><a href="${REPO}/blob/main/docs/adding-a-device.md">Add a device</a><a href="${REPO}/blob/main/CHANGELOG.md">What is new</a><a href="${REPO}/blob/main/SECURITY.md">Security</a></nav>
 </footer>
 </div>
 </html>
@@ -219,6 +219,11 @@ function home({ own, waiting, many }) {
 <div><h2>Every contribution is welcome</h2></div>
 <div><p class="lead">Written by hand or with AI, both are fine. As long as it is tested and safe for the device, feel free to contribute. Desktopus itself is a side project that is made with the help of AI.</p>
 <p class="do"><a class="big soft" href="${REPO}/blob/main/CONTRIBUTING.md">How to contribute</a></p></div>
+</section>
+<section class="split">
+<div><h2>Need more?</h2></div>
+<div><p class="lead">Your device, your rules. Build what is missing with your AI assistant or by hand: a layout, a 3D model, or a setting that only the maker's app has so far.</p>
+<p class="do"><a class="big soft" href="${P}customize/">Customize your device</a></p></div>
 </section>
 <section class="split">
 <div><h2>Yours is missing?</h2></div>
@@ -287,9 +292,43 @@ ${table(b.list)}</section>
   });
 }
 
+const doc = (name, words) => `<a href="${REPO}/blob/main/${name}">${words}</a>`;
+function customize() {
+  const ways = [
+    ["Set it up", "None", "Keys and layers, macros, DPI stages, lights, button profiles", "In the app, on the tabs of your device"],
+    ["A look of your own", "None", "Monitor scenes, equalizer presets, camera looks", "In the app. It also opens AutoEq, Peace and .cube files"],
+    ["A device file", "None", "Its name, which button sits where, a keyboard's layout", doc("docs/adding-a-device.md", "How to write one")],
+    ["A 3D model", "None", "The shape and colors of the real thing", doc("docs/adding-a-3d-model.md", "How to make one")],
+    ["A new setting", "Some Rust", "What only the maker's app can do so far", '<a href="#new">Find the command yourself</a>'],
+  ];
+  const steps = [
+    ["Look for existing work", `Somebody may have done it already. Search for the USB id of your device in <a href="https://opendevicedb.org">OpenDeviceDB</a>. It is under About this device in Desktopus.`],
+    ["Record the maker's app", `Install it once more, together with <a href="https://github.com/emirmrkaljevic/usb-rea">usb-rea</a> and a USB recorder. Change one setting at a time, with at least three values for each, and label every click. Recording only listens. It also hears what you type on that USB bus, so type no passwords and keep the recordings to yourself.`],
+    ["Read the report", "usb-rea compares the clicks and shows which bytes changed with them. It can also play a recording back to the device. Leave that alone, because a wrong byte can be saved for good."],
+    ["Teach it to Desktopus", `Get the source, and first only read the setting and compare it with the maker's app. Then change one small thing, read it back and put it back. ${doc("CONTRIBUTING.md", "The whole way, step by step")}.`],
+    ["Keep it or share it", "It works in your own copy of Desktopus at once. If you like, offer it with a pull request, and everybody with this device gets it."],
+  ];
+  return page({
+    at: "customize/", crumbs: [["Desktopus", ""], ["Customize", "customize/"]],
+    title: "Customize your mouse, keyboard or controller beyond its app | Desktopus",
+    about: "Need more than the settings? Build it with your AI assistant or by hand: macros, device files, 3D models, and new settings found with usb-rea.",
+    body: `<section class="top"><h1>Make it do more</h1><p class="lead">Your device works in Desktopus, but you want something of your own? Let your AI assistant build it, or build it yourself. Most of it needs no code.</p>
+<p class="do"><a class="big" href="#ai">Build with AI</a><a class="big soft" href="#hand">Build it yourself</a></p></section>
+<section class="split" id="ai"><div><h2>Build with AI</h2></div>
+<div><ol class="steps"><li><b>Open your device in Desktopus</b> and press Customize at the top. It comes with version 0.1.4.</li><li><b>Press Copy for your AI</b> and paste the text to an assistant that can run commands on your computer, such as Claude Code.</li><li><b>Say what you want.</b> For example: "Put a number pad on the second layer" or "The maker's app can turn off the logo light, I want that here".</li></ol>
+<p class="lead">The text tells it which device you have and how to talk to Desktopus. It is told to ask before it changes or installs something, and never to touch firmware. An assistant can still be wrong, so read what it asks. ${doc("docs/ai-customize.md", "What your AI is told")}</p></div></section>
+<section id="hand"><h2>Build it yourself</h2>
+<table class="ways"><thead><tr><th>What</th><th>Code</th><th>Good for</th><th>Where</th></tr></thead><tbody>${ways.map(([a, b, c, d]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${c}</td><td>${d}</td></tr>`).join("")}</tbody></table></section>
+<section class="split" id="new"><div><h2>Find a new setting</h2><p class="lead">The maker's app only sends a few bytes over USB. You can find out which ones.</p></div>
+<ol class="steps">${steps.map(([a, b]) => `<li><b>${a}</b><br>${b}</li>`).join("")}</ol></section>
+<section class="split"><div><h2>Where to stop</h2></div><div><p class="lead">Never try command numbers you do not know, and never send firmware, reset or pairing commands: a device can stop working for good. Custom firmware has ${doc("docs/firmware.md", "its own rules")}. Cameras stay out of this, because some of their maker's commands can break them for good.</p>
+<p class="do"><a class="big soft" href="${REPO}/issues/new/choose">Ask or show what you made</a></p></div></section>`,
+  });
+}
+
 /** Every file of the website: name -> text or bytes. */
 export function site(all = data()) {
-  const out = new Map([["index.html", home(all)], ["devices/index.html", devices(all)]]);
+  const out = new Map([["index.html", home(all)], ["devices/index.html", devices(all)], ["customize/index.html", customize()]]);
   for (const d of [...all.own, ...all.waiting]) out.set(`devices/${d.id}/index.html`, device(d, all));
   for (const b of all.brands) out.set(`devices/${b.slug}/index.html`, brand(b, all));
   const urls = [...out.keys()].map((f) => HOST + P + f.replace("index.html", ""));

@@ -1,11 +1,11 @@
 //! One open device.
 use crate::parts::{Part, Row, tab};
-use crate::session::{Hub, Note, One, Session, Want, asleep, connection};
+use crate::session::{Hub, Note, One, Session, Want, asleep, connection, kind_of};
 use crate::{keyboard, macros, mouse, pad, settings};
 use desktopus_core::definition::{Family, Kind, Labels};
 use desktopus_core::model::Feature;
 use desktopus_core::scan::{Found, Status};
-use kit::page::{Away, Backups, Mail};
+use kit::page::{Away, Backups, Mail, customize, guide, plain_name, program};
 use kit::{Backup, Cx, Device, Event, Item, Notice, Page, Scene, Tab, item::action};
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -33,16 +33,13 @@ fn report() -> [Row; 2] {
 }
 /// Not supported yet, but perhaps it can be: an assistant that runs commands on this computer may add it.
 fn open_for_help(d: &Found) -> bool { d.kind.is_some() && (matches!(d.status, Status::NeedsLayout | Status::ReadOnly | Status::Unknown) || (d.status == Status::Recognised && d.definition.is_none())) }
-/// A name comes from the device, or from its maker. It must not be able to say more than a name.
-fn plain_name(name: &str) -> String { name.chars().filter(|c| c.is_alphanumeric() || " -_.+()".contains(*c)).take(60).collect::<String>().trim().to_string() }
 /// What the user hands to their assistant. `program` is where the app runs from.
 pub fn for_ai(d: &Found, program: &str) -> String {
     let kind = match d.kind { Some(Kind::Mouse) => "mouse", Some(Kind::Keyboard) => "keyboard", Some(Kind::Controller) => "controller", None => "device" };
-    let shell = if cfg!(windows) { format!("In PowerShell: & \"{program}\" guide | Out-String\nIn other shells: \"{program}\" guide") } else { format!("\"{program}\" guide") };
     format!("Help me add my {kind} to Desktopus, the app for my desk setup. It is connected to this computer and does not work with the app yet.\n\n\
         Name it reports: {}\nUSB id: {}\n\n\
-        You need to run commands on this computer. If you cannot, say so and stop. First run this and follow what it prints:\n\n{shell}\n\n\
-        Talk to the device only through that program. Ask me before you download anything or change a setting. Never send firmware, reset or pairing commands. If it needs a protocol that Desktopus does not know, tell me instead of guessing.", plain_name(&d.name), d.key)
+        You need to run commands on this computer. If you cannot, say so and stop. First run this and follow what it prints:\n\n{}\n\n\
+        Talk to the device only through that program. Ask me before you download anything or change a setting. Never send firmware, reset or pairing commands. If it needs a protocol that Desktopus does not know, tell me instead of guessing.", plain_name(&d.name), d.key, guide(program, ""))
 }
 fn ai_rows(s: &Session) -> Vec<Row> {
     if !open_for_help(&s.d) { return vec![]; }
@@ -152,8 +149,7 @@ impl Open {
                 Want::Active => self.one.look_again(),
                 Want::Report => self.one.report(),
                 Want::Copy => {
-                    let program = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or("Desktopus".into());
-                    cx.copy(for_ai(&self.one.lock().d, &program));
+                    cx.copy(for_ai(&self.one.lock().d, &program()));
                     cx.toast("Copied. Paste it to your AI assistant.");
                 }
                 Want::Import(text) => self.one.import(text),
@@ -185,6 +181,10 @@ impl Page for Open {
             let run = parts(s).iter().find_map(|p| (p.rows)(s).iter().find_map(|r| r.run(item))).or_else(|| quick(s).iter().find_map(|r| r.run(item)));
             if let Some(run) = run { run(s, &event); }
         });
+    }
+    fn for_ai(&self, program: &str) -> Option<String> {
+        let d = &self.one.lock().d;
+        Some(if open_for_help(d) { for_ai(d, program) } else { customize(&kind_of(d), &d.name, Some(&d.key), program) })
     }
     fn receive(&mut self, data: Mail, cx: &mut Cx) {
         let Ok(note) = data.downcast::<Note>() else { return };

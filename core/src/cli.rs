@@ -5,6 +5,7 @@ use crate::{engine::Engine, hid::SystemBus, monitor, sound::{self, Sound}, store
 const HELP: &str = "Desktopus <command>, prints JSON
   guide              how to add a device, step by step, for you or your AI assistant
   guide device-file  every field of a device file
+  guide customize    how to get more out of a device that works already
   scan               list connected devices
   read <vid:pid>     read a device's settings
   apply <vid:pid> <changes>  change settings of a device, for example
@@ -46,6 +47,7 @@ pub fn run(args: &[String]) -> Result<String> {
     match args[..] {
         ["help" | "--help"] => return Ok(HELP.into()),
         ["guide"] => return Ok(include_str!("../../docs/ai-guide.md").into()),
+        ["guide", "customize"] => return Ok(include_str!("../../docs/ai-customize.md").into()),
         ["guide", "device-file"] => {
             let all = include_str!("../../docs/adding-a-device.md");
             return Ok(all.find("## Device file").map_or(all, |at| &all[at..]).into());
@@ -133,11 +135,17 @@ mod tests {
 
     #[test]
     fn the_guide_names_only_commands_that_exist() {
-        let guide = say(&["guide"]).unwrap();
         let help = say(&["help"]).unwrap();
-        for line in guide.lines().filter_map(|l| l.strip_prefix("Desktopus ")) {
-            let word = line.split(' ').next().unwrap();
-            assert!(help.contains(&format!("\n  {word}")), "{word}");
+        for guide in [say(&["guide"]).unwrap(), say(&["guide", "customize"]).unwrap()] {
+            for line in guide.lines().filter_map(|l| l.strip_prefix("Desktopus ")) {
+                let word = line.split(' ').next().unwrap();
+                assert!(help.contains(&format!("\n  {word}")), "{word}");
+            }
+            // Every example is a change that Desktopus understands.
+            for (at, _) in guide.match_indices("{\"type\"") {
+                let text = &guide[at..=at + guide[at..].find('}').unwrap()];
+                serde_json::from_str::<crate::model::Change>(text).unwrap_or_else(|e| panic!("{text}: {e}"));
+            }
         }
         assert!(say(&["guide", "device-file"]).unwrap().starts_with("## Device file"));
     }

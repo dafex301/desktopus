@@ -67,9 +67,11 @@ fn said(program: &str, args: &[&str]) -> String {
     std::process::Command::new(program).args(args).output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
 }
 
+/// How to get more out of a device, on our website.
+pub const GUIDE: &str = "https://dafex301.github.io/desktopus/customize/";
 /// Opens a page of the project in the user's browser. Only addresses that are written in the program or start like ours.
 pub fn visit(page: &str) -> Result<()> {
-    if !page.starts_with("https://github.com/dafex301/desktopus") || page.chars().any(|c| c.is_whitespace() || c.is_control() || c == '"') { return Err("This is not a page of Desktopus".into()); }
+    if !["https://github.com/dafex301/desktopus", GUIDE].iter().any(|ours| page.starts_with(ours)) || page.chars().any(|c| c.is_whitespace() || c.is_control() || c == '"') { return Err("This is not a page of Desktopus".into()); }
     open(page.as_ref())
 }
 /// Shows a folder of the program, or the folder a file lies in with the file picked.

@@ -14,7 +14,7 @@ use std::collections::HashSet;
 const VIEWS: [&str; 5] = ["Angle", "Front", "Side", "Back", "Top"];
 pub struct TabHead { id: String, label: String, camera: Option<[f32; 2]>, reset: Option<(String, bool)> }
 pub struct Stage {
-    pub device: Device, pub page: u64, tab: String, picked: Option<String>, view: Option<&'static str>, pub history: Option<Vec<Backup>>,
+    pub device: Device, pub page: u64, tab: String, picked: Option<String>, view: Option<&'static str>, pub history: Option<Vec<Backup>>, /** Shows the ways to get more out of the device instead of its settings. */ pub custom: bool,
     // What the page said last.
     tabs: Vec<TabHead>, pub items: Vec<Item>, notice: Option<Notice>, status: String, scene: Scene, backups: bool,
     /// From 0, in the card, to 1, the whole window.
@@ -23,7 +23,7 @@ pub struct Stage {
     grab: Option<(Point, bool)>, over: Option<Option<String>>,
 }
 #[derive(Clone, Debug)]
-pub enum StageMsg { Close, Step(isize), Tab(String), View(&'static str), Finish(String), Agree, Reset, Remove, Share, History, Move(Point), Down, Up, Zoom(mouse::ScrollDelta), Mark(String) }
+pub enum StageMsg { Close, Step(isize), Tab(String), View(&'static str), Finish(String), Agree, Reset, Remove, Share, History, Custom, Move(Point), Down, Up, Zoom(mouse::ScrollDelta), Mark(String) }
 
 fn ease(k: f32) -> f32 { if k < 0.5 { 4.0 * k.powi(3) } else { 1.0 - (2.0 - 2.0 * k).powi(3) / 2.0 } }
 impl Stage { /// Nothing of the grid can be seen.
@@ -55,7 +55,7 @@ impl App {
         self.over = None;
         let old = self.stage.take();
         let way = old.as_ref().map_or(0.0, |o| if o.device.id == d.id { 0.0 } else if list.iter().position(|x| x.id == o.device.id).is_some_and(|o| at < o) { -1.0 } else { 1.0 });
-        let mut s = Stage { device: d.clone(), page, tab: String::new(), picked: None, view: Some("Angle"), history: None, tabs: vec![], items: vec![], notice: None, status: String::new(), scene: Scene::default(), backups: false,
+        let mut s = Stage { device: d.clone(), page, tab: String::new(), picked: None, view: Some("Angle"), history: None, custom: false, tabs: vec![], items: vec![], notice: None, status: String::new(), scene: Scene::default(), backups: false,
             k: 0.0, opening: true, from, ui: 0.0, picture: None, spots: vec![], parts: HashSet::new(), moving: true, stale: true, flat: false, ms: 0.0, grab: None, over: None };
         let mut left = Task::none();
         if let Some(o) = old {
@@ -73,10 +73,10 @@ impl App {
         let Some(page) = self.clients.get(&s.page).map(|c| &c.page) else { return };
         s.tabs = page.tabs().into_iter().map(|t| TabHead { id: t.id.into(), label: t.label, camera: t.camera, reset: t.reset.map(|r| (r.label, r.disabled)) }).collect();
         if !s.tabs.iter().any(|t| t.id == s.tab) { s.tab = s.tabs.first().map_or(String::new(), |t| t.id.clone()); }
-        s.notice = page.notice(&s.tab);
+        s.notice = page.notice(&s.tab).filter(|_| !s.custom);
         s.backups = page.backups().is_some();
         s.status = page.status().unwrap_or_else(|| { let mut w = about(&s.device); if let Some(b) = s.device.battery.as_ref().filter(|_| s.device.connected) { w += &format!(", battery {}%", b.percent); } w });
-        s.items = match &s.history { Some(list) => history(list), None => page.items(&s.tab) };
+        s.items = match &s.history { _ if s.custom => custom(), Some(list) => history(list), None => page.items(&s.tab) };
         // Numbers tie a row to a place on the model.
         let numbered: Vec<&Item> = s.items.iter().filter(|i| i.part.as_ref().is_some_and(|p| s.parts.contains(p) || s.flat)).collect();
         let st = &mut self.states[0];
@@ -150,7 +150,7 @@ impl App {
 
     pub fn tab(&mut self, id: &str) -> Task<Msg> {
         let Some(s) = &mut self.stage else { return Task::none() };
-        (s.tab, s.picked, s.history) = (id.into(), None, None);
+        (s.tab, s.picked, s.history, s.custom) = (id.into(), None, None, false);
         if let Some(c) = s.tabs.iter().find(|t| t.id == id).and_then(|t| t.camera) { s.view = None; self.artist.send(Job::Aim(Aim::Pose(c))); }
         else if s.view != Some("Angle") { s.view = Some("Angle"); self.artist.send(Job::Aim(Aim::View("Angle"))); }
         s.moving = true;
@@ -217,8 +217,14 @@ impl App {
                 });
             }
             StageMsg::History => {
+                s.custom = false;
                 if s.history.take().is_some() { self.redraw(); return Task::none(); }
                 self.load_history(None);
+            }
+            StageMsg::Custom => {
+                (s.custom, s.history, s.picked) = (!s.custom, None, None);
+                self.redraw();
+                return iced::widget::operation::snap_to(iced::widget::Id::new("items"), iced::widget::scrollable::RelativeOffset::START);
             }
             StageMsg::Down => { s.grab = Some((self.at, false)); self.artist.send(Job::Grab); }
             StageMsg::Move(p) => {
@@ -254,13 +260,21 @@ impl App {
         });
     }
     pub fn history(&mut self, r: kit::Result<Vec<Backup>>) -> Task<Msg> {
-        match r { Ok(list) => { if let Some(s) = &mut self.stage { s.history = Some(list); } self.redraw(); Task::none() } Err(e) => self.say(e) }
+        match r { Ok(list) => { if let Some(s) = &mut self.stage { (s.history, s.custom) = (Some(list), false); } self.redraw(); Task::none() } Err(e) => self.say(e) }
     }
     pub fn history_event(&mut self, id: &str, e: Event) -> Task<Msg> {
         let Event::Pick(what) = e else { return Task::none() };
         if id == "save" { self.load_history(Some("Backup saved")); return Task::none(); }
         let Some(page) = self.stage.as_ref().map(|s| s.page) else { return Task::none() };
         self.with(page, |p, cx| p.restore(&what, cx))
+    }
+
+    pub fn custom_event(&mut self, id: &str) -> Task<Msg> {
+        if id == "guide" { return match desk::visit(desk::GUIDE) { Ok(()) => Task::none(), Err(e) => self.say(e) }; }
+        let Some(s) = &self.stage else { return Task::none() };
+        let program = kit::page::program();
+        let text = self.clients.get(&s.page).and_then(|c| c.page.for_ai(&program)).unwrap_or_else(|| kit::page::customize(&s.device.kind, &s.device.name, None, &program));
+        Task::batch([iced::clipboard::write(text), self.say("Copied. Paste it to your AI assistant.")])
     }
 
     // ---- what it looks like ----
@@ -287,7 +301,12 @@ impl App {
         let edge = if small { 16.0 } else { 36.0 };
         let left = if small { w.size.width } else { w.size.width - 464.0 };
         let back = button(row![icon::icon(icon::BACK, 24.0, t.text), text("All devices").size(15).font(SEMI)].spacing(6).align_y(Center)).height(48).padding(Padding { left: 10.0, right: 18.0, top: 12.0, bottom: 12.0 }).on_press(go(StageMsg::Close)).style(move |_: &iced::Theme, _| paint(t.panel, t.text, 24.0, false));
-        let steps = row![round(t, t.panel, icon::BACK, go(StageMsg::Step(-1))), round(t, t.panel, icon::NEXT, go(StageMsg::Step(1))), self.dark_button(t)].spacing(8);
+        let mut steps = row![].spacing(8);
+        if s.device.connected {
+            let on = s.custom;
+            steps = steps.push(button(text("Customize").size(15).font(SEMI)).height(48).padding([14, 18]).on_press(go(StageMsg::Custom)).style(move |_: &iced::Theme, _| paint(if on { t.accent } else { t.panel }, if on { t.on_accent } else { t.text }, 24.0, false)));
+        }
+        let steps = steps.extend([round(t, t.panel, icon::BACK, go(StageMsg::Step(-1))), round(t, t.panel, icon::NEXT, go(StageMsg::Step(1))), self.dark_button(t)]);
         let head = row![back, space().width(Fill), steps].width(left - edge - if small { 16.0 } else { 24.0 });
         let size = if small { 34.0 } else if s.device.name.chars().count() > 18 { 38.0 } else { 56.0 };
         let title = column![text(s.device.name.clone()).size(size).font(SEMI).color(t.text).line_height(1.12), text(s.status.clone()).size(17).color(t.muted)].spacing(4).width(left - 64.0);
@@ -323,7 +342,7 @@ impl App {
     fn view_panel_of(&self, s: &Stage, t: Theme, width: f32) -> Element<'_, Msg> {
         let go = |m: StageMsg| Msg::Stage(m);
         let mut c = column![];
-        if s.tabs.len() > 1 { c = c.push(draw::tabs(t, s.tabs.iter().map(|x| (x.label.clone(), x.id == s.tab && s.history.is_none(), go(StageMsg::Tab(x.id.clone())))).collect())); }
+        if s.tabs.len() > 1 { c = c.push(draw::tabs(t, s.tabs.iter().map(|x| (x.label.clone(), x.id == s.tab && s.history.is_none() && !s.custom, go(StageMsg::Tab(x.id.clone())))).collect())); }
         if let Some(n) = &s.notice { c = c.push(space().height(12)).push(draw::notice(t, &n.text, n.action.clone().map(|a| (a, go(StageMsg::Agree))))); }
         let items = draw::items(t, &s.items, &self.states[0], width - 16.0).map(|m| Msg::Item(Side::Stage, m));
         c = c.push(draw::scroll(t, container(items).padding(Padding { top: 22.0, bottom: 22.0, left: 8.0, right: 8.0 })).id(iced::widget::Id::new("items")).width(Fill).height(Fill));
@@ -332,13 +351,20 @@ impl App {
         if s.device.connected { foot = foot.push(square(icon::SHARE, StageMsg::Share)); }
         if s.backups { foot = foot.push(square(icon::HISTORY, StageMsg::History)); }
         let wide = |label: &str, m: Option<StageMsg>| option(t, label, false, m.map(go)).height(48).width(Fill);
-        if s.history.is_some() { foot = foot.push(wide("Back to settings", Some(StageMsg::History))); }
+        if s.custom { foot = foot.push(wide("Back to settings", Some(StageMsg::Custom))); }
+        else if s.history.is_some() { foot = foot.push(wide("Back to settings", Some(StageMsg::History))); }
         else if let Some((label, off)) = s.tabs.iter().find(|x| x.id == s.tab).and_then(|x| x.reset.as_ref()) { foot = foot.push(wide(label, (!off).then_some(StageMsg::Reset))); }
         c.push(foot).into()
     }
 }
 
 fn when(ms: u64) -> String { chrono::DateTime::from_timestamp_millis(ms as i64).map_or(String::new(), |t| t.with_timezone(&chrono::Local).format("%-d %B %Y, %H:%M").to_string()) }
+fn custom() -> Vec<Item> {
+    vec![Item::sentence("why", "Want more than these settings? Make it yourself."),
+        Item::actions("ai", "Build with AI", vec![item::action("copy", "Copy for your AI")]).note("For an assistant that can run commands on this computer, such as Claude Code. It can set up keys and buttons for you, make a 3D model, or work out what only the maker's app can do. The text holds the name and USB id of the device and where Desktopus is installed."),
+        Item::actions("guide", "Build it yourself", vec![item::action("open", "Open the guide")]).note("What you can add with a file, and how to find a new setting with usb-rea. Opens our website."),
+        Item::sentence("code", "A setting that Desktopus does not know yet needs code. You then run your own copy of the program.")]
+}
 fn history(list: &[Backup]) -> Vec<Item> {
     let mut out = vec![Item::actions("save", "Backups", vec![item::action("save", "Save one now")]).note("Desktopus also saves one before it changes anything.")];
     out.extend(list.iter().map(|b| Item::actions(format!("b{}", b.id), when(b.saved_at), vec![item::action(b.id.clone(), "Go back to this")])));

@@ -160,6 +160,8 @@ pub trait Page {
     fn unsaved(&self) -> bool { false }
     /// The user leaves: write what is waiting. The page lives on until `unsaved` is false.
     fn leave(&mut self, _cx: &mut Cx) {}
+    /// What the user can hand to their AI assistant to get more out of this device. `program` is where the app runs from.
+    fn for_ai(&self, _program: &str) -> Option<String> { None }
     fn full(&self) -> Option<Full> { None }
     /// Every key that goes down (`true`) or up while the page is open, by its place on the board, before the window
     /// looks at it. `None`: the window lost the focus. True: the page took it, for example into a macro, and nobody else
@@ -169,6 +171,27 @@ pub trait Page {
     fn focus(&mut self, _cx: &mut Cx) {}
     /// Nobody can see the window any more, for example because it is minimised. A camera or microphone stops now.
     fn hidden(&mut self, _cx: &mut Cx) {}
+}
+
+/// A name comes from the device, or from its maker. In a text for an assistant it must not be able to say more than a name.
+pub fn plain_name(name: &str) -> String { name.chars().filter(|c| c.is_alphanumeric() || " -_.+()".contains(*c)).take(60).collect::<String>().trim().to_string() }
+/// Where the app runs from.
+pub fn program() -> String { std::env::current_exe().map_or("Desktopus".into(), |p| p.display().to_string()) }
+/// How an assistant starts a guide of the installed program.
+pub fn guide(program: &str, which: &str) -> String {
+    let words = format!("guide {which}");
+    let words = words.trim();
+    if cfg!(windows) { format!("In PowerShell: & \"{program}\" {words} | Out-String\nIn other shells: \"{program}\" {words}") } else { format!("\"{program}\" {words}") }
+}
+/// For a device that is there already.
+pub fn customize(kind: &str, name: &str, usb: Option<&str>, program: &str) -> String {
+    let kind = match kind { "mic" => "microphone", "interface" => "audio interface", "other" | "" => "device", k => k };
+    let usb = usb.map_or(String::new(), |u| format!("\nUSB id: {u}"));
+    format!("Help me get more out of my {kind} with Desktopus, the app for my desk setup. It is connected to this computer and shows up in the app.\n\n\
+        Name: {}{usb}\n\n\
+        You need to run commands on this computer. If you cannot, say so and stop. First run this and follow what it prints:\n\n{}\n\n\
+        Then ask me what I want it to do. Start with what works without code. Ask me before you download or install anything, or change a setting. \
+        Never send firmware, reset or pairing commands, and never try commands you do not know.", plain_name(name), guide(program, "customize"))
 }
 
 pub type Mail = Box<dyn Any + Send>;
