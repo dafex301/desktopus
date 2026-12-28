@@ -3,7 +3,7 @@
 What is new for people who use Desktopus. The entry of a version is also the text the app shows under "What's new", so it holds
 only headings (three #) and bullets. New lines go under "Unreleased", and `node tools/version.mjs 0.2.0` gives them their number.
 
-## Unreleased
+## 0.1.4 - 2026-12-28
 
 ### New
 
