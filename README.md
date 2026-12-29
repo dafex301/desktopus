@@ -16,6 +16,9 @@ open, and add the device here. After that nobody needs the maker's app for it ag
 
 You bought the device. What controls it, and what runs inside it, should be up to you.
 
+**Is yours supported? Maybe, but we do not promise it.** Desktopus is made for people who set up their own device, with their own AI assistant.
+[Here is how, step by step](#set-up-your-device).
+
 Desktop plus octopus: one body, many arms, and each arm holds a device.
 
 - **Light.** Written in Rust. No browser inside. In the tray it uses about 15 MB of memory and no processor time, with its window open about 30 to 50 MB.
@@ -83,22 +86,76 @@ You can turn updates off in the settings. How they are kept safe: [SECURITY.md](
 On Windows, uninstall it like any other app. It asks whether to delete your settings too. Leave that box empty to keep them, because the backups
 of your devices are among them. What you changed inside a device, in OBS or in Equalizer APO stays as it is: undo it in Desktopus first if you want that.
 
+## Set up your device
+
+**We do not promise that your device works out of the box.** Some do, and [the list](docs/tested-devices.md) says which ones a person has
+tried. For all others, Desktopus gives you the tools to make it work yourself, together with your own AI assistant. That is the idea of
+this project: you know your device, and what you want from it, better than we do.
+
+It can fail, too. Some devices need research that takes hours, and some may never work.
+
+### What you need
+
+- Desktopus 0.1.4 or newer, and the device connected with its cable or USB receiver.
+- An AI assistant that can **run commands on your computer**, such as Claude Code. A chat in the browser cannot do this.
+- For a completely new kind of device, also the maker's app, once, to record what it says. You can remove it afterwards.
+
+### With your AI, step by step
+
+1. **Open Desktopus and connect the device.** If it is not on your desk, look under **Add device**. If it is not there either, press **Look again**.
+2. **Copy the text for your AI.** Open the device first.
+   - It does not work yet: press **Copy for your AI**. It may be under **About this device**.
+   - It works, but you want more: press **Customize**, then **Copy for your AI**.
+   - You see no such button: take [the text on our website](https://dafex301.github.io/desktopus/customize/), which fits every device.
+3. **Paste it into your assistant** and say what you want. The text tells it which device you have and how to ask Desktopus for the rest.
+4. **Answer its questions.** It should ask before it downloads or installs something, or changes a setting. Read what it asks, because an
+   assistant can be wrong.
+5. **Try one small change** that you can see or feel. If nobody has tried your device yet, Desktopus locks its settings until you press
+   **Allow** on its page. Only you should press it, not your assistant. Desktopus saves a backup first.
+6. **Not right?** Go back to a backup on the page of the device, or remove the added file under **Settings**.
+
+### What your AI will do
+
+| Your device | What it takes | Code |
+|---|---|---|
+| Works already | Your keys, buttons, DPI stages and macros, set up for you | None |
+| A VIA keyboard | Its key layout file, from the maker or the VIA list | None |
+| A relative of a mouse we know | A device file | None |
+| Speaks a language Desktopus does not know | Finding its commands with usb-rea, then teaching them to your own copy of Desktopus | Yes, written with your AI |
+
+### When nobody knows the device yet: usb-rea
+
+[usb-rea](https://github.com/emirmrkaljevic/usb-rea) is a separate open source project that finds out what the maker's app says to a device. Your AI can do
+most of this with you:
+
+1. **Look first.** Somebody may have worked it out already, for example in [OpenDeviceDB](https://opendevicedb.org).
+2. **Record.** Install usb-rea and a USB recorder. Change one setting at a time in the maker's app, with at least three values for each, and
+   label every click. Recording only listens, but it also hears what you type on that USB bus: type no passwords, and keep the recordings to yourself.
+3. **Compare.** The report of usb-rea shows which bytes changed with which click.
+4. **Teach it to Desktopus.** Your AI gets the source and adds the command: first only reading, then one small change that is read back and put back.
+5. **Build and use it.** It is your own copy. Keep it, or [offer it to everyone](CONTRIBUTING.md).
+
+The commands to type are in [CONTRIBUTING.md](CONTRIBUTING.md#reverse-engineering-a-device).
+
+**Where to stop.** Do not replay recordings to the device and do not try unknown commands: a wrong byte can be saved for good. Never send firmware,
+reset or pairing commands. This way is not for cameras, because some of their maker's commands can break them.
+
+Rather without AI? [Build it yourself](https://dafex301.github.io/desktopus/customize/#hand). What your assistant is told:
+[for a new device](docs/ai-guide.md) and [for one that works](docs/ai-customize.md).
+
 ## Contribute
 
-### Your device is not in the list?
+### Share what you made
 
-1. **Connect it.** Desktopus shows what it recognises. A VIA keyboard only needs its key layout file.
-2. **Make a device file** when it is a relative of a device we know. It is plain data, no code: [Adding a device](docs/adding-a-device.md).
-   In the app, **Copy for your AI** gives your AI assistant all it needs to try it on your computer, without this repository. It can also [make the 3D model from your photos](docs/adding-a-3d-model.md).
-3. **Share it** (from version 0.1.1). Open the device and choose **Share this device as a file**. You get one `.desktopus.json` in your Downloads folder, with
+1. **Save it as a file** (from version 0.1.1). Open the device and press the share button at the bottom of its page. You get one `.desktopus.json` in your Downloads folder, with
    the device and its 3D model inside. Send it to anyone, post it anywhere.
-4. **Others open it** under **Add device > Open a shared file**, and it works. No pull request, no account, no waiting for a new version.
+2. **Others open it** under **Add device > Open a shared file**, and it works. No pull request, no account, no waiting for a new version.
 
 The file holds data only: no code, no serial number, none of your settings. A shared device always starts as untested, so Desktopus
 asks before it changes something on it.
 
 Want everyone to have it without a file? Then [open a pull request](docs/adding-a-device.md#share-it), and it becomes part of the app.
-That is welcome, but never needed. A completely new kind of protocol does need code, see [how we do it](CONTRIBUTING.md#reverse-engineering-a-device).
+That is welcome, but never needed. New commands cannot travel in a file. They need code, so they reach others only through a pull request.
 
 ### Ways to help
 
@@ -114,7 +171,7 @@ You do not need to know Rust. The most useful things come from people who simply
 | A Mac or a Linux computer | A first real test there | [Build](#build) |
 | Rust, design or writing skills | Features, fixes, better texts | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-Using an AI assistant? Open this folder in it and say "add my device". [AGENTS.md](AGENTS.md) tells it how to do that safely.
+Working on the source with an AI assistant? Open this folder in it and say "add my device". [AGENTS.md](AGENTS.md) tells it how to do that safely.
 
 There is no server behind Desktopus. This repository is the database: device files in [`core/devices`](core/devices), 3D models
 in [`ui/models`](ui/models), protocols in [`core/src/families`](core/src/families). What comes with the app arrives as a pull

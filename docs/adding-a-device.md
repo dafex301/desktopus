@@ -49,7 +49,7 @@ more data file, which an AI assistant can make from your photos:
 
 ## Share it
 
-**As a file, right away.** Open the device in Desktopus and choose **Share this device as a file** at the bottom. The file in your
+**As a file, right away.** Open the device in Desktopus and press the share button at the bottom of its page. The file in your
 Downloads folder holds the device and its 3D model. Others open it under **Add device > Open a shared file**. It holds data only and
 counts as untested on their side until they allow changes.
 

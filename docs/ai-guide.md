@@ -55,7 +55,8 @@ Look for research on its USB id, for example in [OpenDeviceDB](https://opendevic
 - If it is one of the families in `Desktopus guide device-file`, write a file as in step 3.
 - If not, **a file cannot make it work**. A new protocol needs code in Desktopus. Say so plainly, and do not guess. Offer what is left:
   a file with `"family": "detect-only"` gives it its name in the app, and the report helps whoever writes the code. If the user wants to
-  write that code with you, [CONTRIBUTING.md](https://github.com/dafex301/desktopus/blob/main/CONTRIBUTING.md) explains how.
+  write that code with you, run `Desktopus guide customize` and follow its part 4: record the maker's app with usb-rea, then teach the command to
+  their own copy of Desktopus. Tell them first that it takes time and may not work out.
 
 ## 5. Check and add it
 
@@ -87,7 +88,7 @@ Say what you will change, wait for a yes, and put it back afterwards. Desktopus 
 Stop at the first surprise and restore the backup in the app.
 
 At the end, tell the user honestly what you saw working and what nobody has tried. If they like, they can hand it to others: open the
-device and choose **Share this device as a file**.
+device and press the share button at the bottom of its page.
 
 To undo everything, they remove the file under **Settings**.
 
