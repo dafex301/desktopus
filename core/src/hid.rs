@@ -52,6 +52,18 @@ pub trait Bus {
 
 pub struct SystemBus;
 
+/// macOS shows parts of the Mac itself like devices on a cable: its keyboard and trackpad, the light under the keys ("Keyboard
+/// Backlight"), and sensors such as "als-temp", which measures how warm the light sensor is. They have no setting that could be
+/// reached here, and nobody should write to them. Apple's keyboards and mice on a cable or on Bluetooth have a real product id.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn inside_a_mac(i: &Interface) -> bool {
+    match i.vid {
+        0 => i.pid == 0 && i.bus != Some(Connection::Bluetooth),
+        0x05ac => i.pid == 0 || i.bus.is_none(),
+        _ => false,
+    }
+}
+
 impl Bus for SystemBus {
     fn list(&self) -> Result<Vec<Interface>> {
         let api = hidapi::HidApi::new().map_err(|e| e.to_string())?;
@@ -74,6 +86,8 @@ impl Bus for SystemBus {
                 },
             })
             .collect();
+        #[cfg(target_os = "macos")]
+        list.retain(|i| !inside_a_mac(i));
         #[cfg(target_os = "linux")]
         for pad in linux_pads(&std::fs::read_to_string(LINUX_DEVICES).unwrap_or_default()) {
             if !list.iter().any(|i| (i.vid, i.pid) == (pad.vid, pad.pid) && crate::live::is_pad(i)) {
@@ -374,6 +388,15 @@ fn linux_batteries(folder: &std::path::Path) -> Vec<(String, u8)> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn what_is_inside_a_mac_is_no_device_on_the_desk() {
+        use crate::definition::Connection::{self, Bluetooth, Usb};
+        let of = |vid, pid, bus: Option<Connection>| super::inside_a_mac(&super::Interface { path: String::new(), vid, pid, usage_page: 1, usage: 6, number: -1, product: String::new(), manufacturer: String::new(), bus });
+        // The keyboard and trackpad, "cma", "als-temp" and the keyboard's light.
+        assert!(of(0, 0, None) && of(0x05ac, 0x8104, None) && of(0x05ac, 0, Some(Usb)));
+        // Apple's keyboard on a cable and on Bluetooth, another keyboard, and one that does not say what it is.
+        assert!(!of(0x05ac, 0x029c, Some(Usb)) && !of(0x05ac, 0x029c, Some(Bluetooth)) && !of(0x320f, 0x5055, None) && !of(0, 0, Some(Bluetooth)));
+    }
     #[test]
     fn finds_controllers_in_the_linux_device_list() {
         let text = "I: Bus=0011 Vendor=0001 Product=0001 Version=ab41\nN: Name=\"AT Translated Set 2 keyboard\"\nH: Handlers=sysrq kbd event3 leds \n\n\

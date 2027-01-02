@@ -7,7 +7,7 @@ pub const BODY_COLORS: [(&str, &str); 9] = [
 ];
 /// The colour of a plain model, and of the card when the product itself has none.
 pub fn kind_color(kind: &str) -> &'static str {
-    match kind { "mouse" => "Coral", "headset" | "monitor" => "Green", "mic" | "tablet" => "Lilac", "webcam" | "pad" => "Yellow", "controller" => "Pink", "speaker" => "Teal", _ => "Blue" }
+    match kind { "mouse" => "Coral", "headset" | "monitor" => "Green", "mic" | "tablet" | "laptop" => "Lilac", "webcam" | "pad" => "Yellow", "controller" => "Pink", "speaker" => "Teal", _ => "Blue" }
 }
 pub fn body_color(name: &str) -> Option<&'static str> { BODY_COLORS.iter().find(|(n, _)| *n == name).map(|(_, c)| *c) }
 

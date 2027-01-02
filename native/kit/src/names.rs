@@ -44,8 +44,9 @@ pub fn better(name: &str, usb: &[String]) -> String {
 }
 
 /// Products with their own model in ui/models that have no file in core/devices: words in the name, kind, model.
-pub const MODELS: [(&str, &str, &str); 5] = [
+pub const MODELS: [(&str, &str, &str); 6] = [
     ("obsbot meet 2", "webcam", "obsbot-meet-2"), ("nt-usb mini", "mic", "rode-nt-usb-mini"), ("24g4", "monitor", "aoc-24g4"), ("u27g4xm", "monitor", "aoc-u27g4xm"), ("scarlett solo 3rd gen", "interface", "focusrite-scarlett-solo-3"),
+    ("macbook pro 14-inch", "laptop", "macbook-pro-14"),
 ];
 pub fn model_of(kind: &str, name: &str) -> Option<&'static str> {
     let n = name.to_lowercase();

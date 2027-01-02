@@ -9,11 +9,15 @@ use std::collections::VecDeque;
 use std::num::NonZeroU32;
 
 pub struct Compositor {
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     context: softbuffer::Context<Box<dyn compositor::Display>>,
     settings: Settings,
 }
 
 pub struct Surface {
+    #[cfg(target_os = "macos")]
+    window: super::mac::Surface,
+    #[cfg(not(target_os = "macos"))]
     window: softbuffer::Surface<
         Box<dyn compositor::Display>,
         Box<dyn compositor::Window>,
@@ -61,6 +65,10 @@ impl crate::graphics::Compositor for Compositor {
         width: u32,
         height: u32,
     ) -> Self::Surface {
+        #[cfg(target_os = "macos")]
+        let window = super::mac::Surface::new(&window)
+            .expect("Create surface for window");
+        #[cfg(not(target_os = "macos"))]
         let window = softbuffer::Surface::new(
             &self.context,
             Box::new(window.clone()) as _,
@@ -88,13 +96,14 @@ impl crate::graphics::Compositor for Compositor {
         width: u32,
         height: u32,
     ) {
-        surface
-            .window
-            .resize(
-                NonZeroU32::new(width).expect("Non-zero width"),
-                NonZeroU32::new(height).expect("Non-zero height"),
-            )
-            .expect("Resize surface");
+        let resized = surface.window.resize(
+            NonZeroU32::new(width).expect("Non-zero width"),
+            NonZeroU32::new(height).expect("Non-zero height"),
+        );
+        #[cfg(not(target_os = "macos"))]
+        resized.expect("Resize surface");
+        #[cfg(target_os = "macos")]
+        let () = resized;
 
         surface.clip_mask =
             tiny_skia::Mask::new(width, height).expect("Create clip mask");
@@ -155,14 +164,17 @@ pub fn present(
 ) -> Result<(), compositor::SurfaceError> {
     let physical_size = viewport.physical_size();
 
+    #[cfg(not(target_os = "macos"))]
     let mut buffer = surface
         .window
         .buffer_mut()
         .map_err(|_| compositor::SurfaceError::Lost)?;
+    #[cfg(not(target_os = "macos"))]
+    let age = buffer.age();
+    #[cfg(target_os = "macos")]
+    let age = surface.window.age();
 
     let last_layers = {
-        let age = buffer.age();
-
         surface.max_age = surface.max_age.max(age);
         surface.layer_stack.truncate(surface.max_age as usize);
 
@@ -190,6 +202,11 @@ pub fn present(
     if damage.is_empty() {
         // The system keeps what was shown. A mouse that moves a thousand times a second must not copy the window each time.
         if cfg!(windows) { return Ok(()); }
+        // While something moves the window asks for the next picture at once. Here nothing else would hold it back.
+        if cfg!(target_os = "macos") {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            return Ok(());
+        }
         if let Some(last_layers) = last_layers {
             surface.layer_stack.push_front(last_layers.clone());
         }
@@ -217,8 +234,12 @@ pub fn present(
             Some(softbuffer::Rect { x, y, width: std::num::NonZeroU32::new(right.saturating_sub(x))?, height: std::num::NonZeroU32::new(bottom.saturating_sub(y))? })
         }).collect();
 
+        #[cfg(not(target_os = "macos"))]
+        let all: &mut [u32] = &mut buffer;
+        #[cfg(target_os = "macos")]
+        let all = surface.window.pixels();
         let mut pixels = tiny_skia::PixmapMut::from_bytes(
-            bytemuck::cast_slice_mut(&mut buffer),
+            bytemuck::cast_slice_mut(all),
             physical_size.width,
             physical_size.height,
         )
@@ -234,6 +255,12 @@ pub fn present(
     }
 
     on_pre_present();
+    #[cfg(target_os = "macos")]
+    return surface
+        .window
+        .present(&changed)
+        .ok_or(compositor::SurfaceError::Lost);
+    #[cfg(not(target_os = "macos"))]
     if changed.is_empty() { buffer.present() } else { buffer.present_with_damage(&changed) }.map_err(|_| compositor::SurfaceError::Lost)
 }
 

@@ -58,15 +58,31 @@ pub enum Got {
 }
 
 /// Pixels that go back to the pool after the window has shown them, so that large pieces of memory are not asked for again and again.
-pub struct Lent { pixels: Vec<u32>, pool: Pool }
-type Pool = Arc<Mutex<Vec<Vec<u32>>>>;
-impl AsRef<[u8]> for Lent { fn as_ref(&self) -> &[u8] { bytemuck::cast_slice(&self.pixels) } }
+pub struct Lent { pixels: Pixels, pool: Pool }
+type Pool = Arc<Mutex<Vec<Pixels>>>;
+#[cfg(not(target_os = "macos"))]
+type Pixels = Vec<u32>;
+/// macOS keeps freed memory with the program, a hundred megabytes after a device was opened. A piece of its own goes back at once.
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+struct Pixels { room: Option<memmap2::MmapMut>, len: usize }
+#[cfg(target_os = "macos")]
+impl Pixels {
+    fn with_capacity(size: usize) -> Self { Self { room: Some(memmap2::MmapMut::map_anon(size.max(1) * 4).expect("memory for a picture")), len: 0 } }
+    fn capacity(&self) -> usize { self.room.as_ref().map_or(0, |r| r.len() / 4) }
+    fn resize(&mut self, size: usize, _: u32) { if self.capacity() < size { *self = Self::with_capacity(size); } self.len = size; }
+}
+#[cfg(target_os = "macos")]
+impl std::ops::Deref for Pixels { type Target = [u32]; fn deref(&self) -> &[u32] { self.room.as_ref().map_or(&[], |r| &bytemuck::cast_slice(r)[..self.len]) } }
+#[cfg(target_os = "macos")]
+impl std::ops::DerefMut for Pixels { fn deref_mut(&mut self) -> &mut [u32] { let len = self.len; self.room.as_mut().map_or(&mut [], |r| &mut bytemuck::cast_slice_mut(r)[..len]) } }
+impl AsRef<[u8]> for Lent { fn as_ref(&self) -> &[u8] { bytemuck::cast_slice(&self.pixels[..]) } }
 impl Drop for Lent { fn drop(&mut self) { if let Ok(mut p) = self.pool.lock() && p.len() < 4 { p.push(std::mem::take(&mut self.pixels)); } } }
 fn lend(pool: &Pool, size: usize) -> Lent {
     let mut p = pool.lock().unwrap();
     // The smallest one that is large enough, but not a far too large one.
     let best = p.iter().enumerate().filter(|(_, v)| v.capacity() >= size && v.capacity() < size * 2 + 4096).min_by_key(|(_, v)| v.capacity()).map(|(i, _)| i);
-    let mut pixels = match best { Some(i) => p.swap_remove(i), None => { p.pop(); Vec::with_capacity(size) } };
+    let mut pixels = match best { Some(i) => p.swap_remove(i), None => { p.pop(); Pixels::with_capacity(size) } };
     drop(p);
     pixels.resize(size, 0);
     Lent { pixels, pool: pool.clone() }
@@ -88,7 +104,7 @@ impl Artist {
         let (tx, got) = channel();
         let out = Out(tx, Box::new(wake));
         let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
-        let threads = rayon::ThreadPoolBuilder::new().num_threads((cores * 3 / 8).max(1)).build().expect("threads");
+        let threads = rayon::ThreadPoolBuilder::new().num_threads((cores * 3 / 8).max(1)).start_handler(|_| desk::drawing()).build().expect("threads");
         std::thread::spawn(move || threads.install(move || {
             let mut crew = Crew { models: HashMap::new(), stage: None, room: Room::default(), small: vec![], pool: Pool::default(), q: 1.0, out, cache };
             loop {
@@ -174,7 +190,7 @@ impl Crew {
         let spots = m.spots(&shot, &f.parts);
         s.shot = Some(shot);
         let mut lent = lend(&self.pool, f.w * f.h);
-        let pixels: &mut [u8] = bytemuck::cast_slice_mut(&mut lent.pixels);
+        let pixels: &mut [u8] = bytemuck::cast_slice_mut(&mut lent.pixels[..]);
         let k = if moving { self.q } else { 1.0 };
         if k > 0.95 { m.draw(&mut self.room, &shot, f.ground, pixels); } else {
             let (w, h) = ((f.w as f32 * k) as usize, (f.h as f32 * k) as usize);
@@ -198,7 +214,7 @@ impl Crew {
         let name = format!("{} {}x{} {:?} {} {}", c.look.key, c.w, c.h, c.ground, c.foot, scene::LOOKS);
         let file = self.cache.as_ref().filter(|_| rest).map(|d| d.join(format!("{:016x}.png", hash(&name))));
         let mut lent = lend(&self.pool, c.w * c.h);
-        let pixels: &mut [u8] = bytemuck::cast_slice_mut(&mut lent.pixels);
+        let pixels: &mut [u8] = bytemuck::cast_slice_mut(&mut lent.pixels[..]);
         if !file.as_ref().is_some_and(|f| read(f, c.w, c.h, pixels).is_some()) {
             let dressed = self.stage.as_ref().is_some_and(|s| s.key == c.look.key);
             if self.model(&c.look, &c.device, false).is_none() { return self.out.send(Got::Missed).is_ok(); }
@@ -282,6 +298,17 @@ mod tests {
         read(&file, 3, 2, &mut px).unwrap();
         assert_eq!(px, was);
         std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+    #[test]
+    fn pictures_of_any_size_come_from_the_pool() {
+        let pool = Pool::default();
+        for size in [12, 4000, 0, 90, 4000] {
+            let mut l = lend(&pool, size);
+            assert_eq!(l.pixels.len(), size);
+            l.pixels.fill(7);
+            assert_eq!(l.as_ref().len(), size * 4);
+        }
+        assert!((1..=4).contains(&pool.lock().unwrap().len()));
     }
     #[test]
     fn a_device_that_is_away_is_grey_and_the_ground_stays() {

@@ -7,7 +7,7 @@ use desktopus_core::store::Store;
 use desktopus_core::studio::camera::{self, Control};
 use desktopus_core::studio::microphone::{self, Level};
 use desktopus_core::studio::obs::{Applied, Effects, Status};
-use desktopus_core::studio::{Device, Kind};
+use desktopus_core::studio::{Device, Kind, Mac};
 use kit::item::Item;
 use kit::page::Page;
 use kit::preview::Desk;
@@ -79,6 +79,8 @@ pub struct Computer {
     /// Pulls the plug.
     pub unplugged: Arc<AtomicBool>,
     pub busy: AtomicBool,
+    /// The computer is a MacBook.
+    pub macbook: AtomicBool,
 }
 pub fn computer() -> Arc<Computer> {
     let c = |id: &str, name: &str, min, max, step, value, auto: Option<bool>| Control { id: id.into(), name: name.into(), min, max, step, default: value, value, auto: auto == Some(true), can_auto: auto.is_some(), can_manual: true };
@@ -111,9 +113,15 @@ impl Ear for Hears {
 impl System for Computer {
     fn devices(&self) -> Result<Vec<Device>> {
         self.call("devices");
-        let make = |key: &str, name: &str, kind, hardware| Device { key: key.into(), name: name.into(), kind, hardware, path: String::new() };
+        let make = |key: &str, name: &str, kind, hardware| Device { key: key.into(), name: name.into(), kind, hardware, built_in: false, quiet: false, path: String::new() };
+        if self.macbook().is_some() {
+            let own = |d: Device| Device { built_in: true, ..d };
+            return Ok(vec![own(make("camera:1", "MacBook Pro Camera", Kind::Camera, false)), Device { quiet: true, ..make("camera:2", "A phone", Kind::Camera, false) }, own(make("microphone:1", "MacBook Pro Microphone", Kind::Microphone, true))]);
+        }
         Ok(vec![make("camera:1", "Demo Stream Camera", Kind::Camera, true), make("microphone:1", "Desktop Microphone (Mini)", Kind::Microphone, true), make("camera:2", "OBS Virtual Camera", Kind::Camera, true), make("microphone:any", "Microphone", Kind::Microphone, false)])
     }
+    fn has_peak(&self) -> bool { self.macbook().is_none() }
+    fn macbook(&self) -> Option<Mac> { self.macbook.load(SeqCst).then(|| Mac { name: "MacBook Pro".into(), detail: "14-inch, Nov 2024".into() }) }
     fn camera_read(&self, _: &str) -> Result<camera::State> { self.call("camera_read"); self.camera() }
     fn camera_set(&self, _: &str, id: &str, value: i32, auto: bool) -> Result<camera::State> {
         self.call(format!("camera_set {id} {value} {auto}"));

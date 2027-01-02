@@ -100,7 +100,7 @@ Do not push or open a pull request before I say yes.
 
 ## How the file works
 
-- Only `id` and `kind` are needed. Everything you leave out comes from the plain body: `webcam`, `mic`, `monitor`, `interface`, `mouse`, `keyboard` or
+- Only `id` and `kind` are needed. Everything you leave out comes from the plain body: `webcam`, `mic`, `monitor`, `interface`, `laptop`, `mouse`, `keyboard` or
   `controller-offset` (sticks like Xbox). For sticks side by side, write `"extends": "controller-symmetric"`.
 - The values of the plain bodies are at the top of [ui/view3d/model.js](../ui/view3d/model.js). Read them before you change them.
 - All lengths are millimetres. When you give a `size`, everything inherited is stretched to it first. Your own values are used as they are,
@@ -135,6 +135,7 @@ Up to four models can be chained. Two devices with the same body need no second 
 | webcam | `body`, `lens`, `ring` (thin ring on the lens), `clip` |
 | mic | `body`, `grille`, `stand`, `knob`, `mark` (print) |
 | monitor | `body`, `back`, `stand`, `foot`, `accent` |
+| laptop | `body`, `well` (around the keys), `key`, `ink` (print on the keys), `trackpad` |
 | interface | `body`, `front`, `knob`, `cap` (end of the big knob), `mark` (print) |
 
 `mark`, `face` and the `ink` colours are plain colours without roughness.
@@ -231,8 +232,17 @@ from the front (microphone: from the top). They have no `details` yet.
 | mic `grille`, `knob`, `foot`, `bow` | Height of the grille from the top. Knob: `height`, `radius`. Foot: `radius`, `thickness`. Bow: `height` above the lower end where it holds the body, `width` |
 | monitor `standing`, `bezel`, `buttons` | Height with the stand. Rims `sides`, `top`, `bottom`. Number of buttons under the right corner |
 | monitor `stand` | `shape` `plate` or `legs`, `width` and `depth` of the post, `length` of the foot, `spread`: width of the plate, or degrees between a leg and straight ahead, `thick`: width of a leg, `accent`: height of colored strips on the post, or 0, `window`: a colored opening in the post, or null |
+| laptop `lid`, `open`, `dip`, `feet` | Thickness of the lid, how far it is open in degrees, width of the dip in the front edge, height of the feet |
+| laptop `keyboard`, `trackpad`, `speakers` | `width` and `depth` of the well around the keys, of the trackpad and of a grille, and where they are: `from_back`, `from_front`, `across` |
+| laptop `bezel`, `notch`, `ports` | Rims around the screen, with the `corner` of the picture. Notch: `width`, `height`, or null. Ports: `side`, `from_back`, `width`, `height` |
 | interface `rim` | How thick the edge around the front is |
 | interface `controls` | `type` `xlr`, `jack`, `knob`, `button`, `light` or `line`, `at`, `radius`, and if you want a `label`. Name the big volume knob `knob` |
+
+A laptop is drawn by the app only, not by the preview in the browser. This writes pictures of every side and finish into a folder:
+
+```
+cargo run -p scene --example pictures -- <folder> macbook-pro-14
+```
 
 ## Generic models
 

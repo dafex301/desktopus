@@ -119,5 +119,21 @@
   "rim": 2,
   "controls": [{"type":"xlr","at":[-50,0],"radius":11},{"type":"knob","at":[-24,6],"radius":6},{"type":"button","at":[-24,-11],"radius":3},{"type":"jack","at":[-3,0],"radius":4.6},{"type":"line","at":[12,0],"radius":1},{"type":"knob","name":"knob","at":[31,0],"radius":12.5},{"type":"jack","at":[56,0],"radius":4.6}],
   "finishes": {"Black":{"body":"#34363a","front":"#17181a","knob":"#2a2c30","cap":{"color":"#a9adb3","metalness":0.9,"roughness":0.35},"mark":"#e4e5e7"},"Silver":{"body":{"color":"#c9ccd1","metalness":0.7,"roughness":0.4},"front":"#17181a","knob":"#2a2c30","cap":{"color":"#a9adb3","metalness":0.9,"roughness":0.35},"mark":"#e4e5e7"}}
+ },
+ "laptop": {
+  "kind": "laptop",
+  "size": {"width":312.6,"height":15.5,"depth":221.2},
+  "corner": 10,
+  "lid": 3.8,
+  "feet": 1.6,
+  "open": 108,
+  "dip": 55,
+  "keyboard": {"width":274,"depth":112,"from_back":19},
+  "trackpad": {"width":130,"depth":80,"from_front":3.6},
+  "speakers": {"width":8.75,"depth":110,"across":147.2},
+  "bezel": {"sides":5.5,"top":7,"bottom":16.8,"corner":0},
+  "notch": null,
+  "ports": [{"side":"left","from_back":28,"width":17.5,"height":3.6},{"side":"left","from_back":46.3,"width":8.4,"height":2.7},{"side":"left","from_back":61,"width":8.4,"height":2.7},{"side":"left","from_back":74,"width":3.9,"height":3.9},{"side":"right","from_back":27.7,"width":14.7,"height":4.6},{"side":"right","from_back":46.3,"width":8.4,"height":2.7},{"side":"right","from_back":71,"width":26,"height":2.4}],
+  "finishes": {"Silver":{"body":{"color":"#d3d5d7","metalness":0.55,"roughness":0.42},"well":"#040405","key":"#09090b","ink":"#f2f3f5","trackpad":{"color":"#cfd1d3","metalness":0.4,"roughness":0.36}}}
  }
 }

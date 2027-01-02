@@ -5,6 +5,7 @@ use crate::live::{self, Heard, Hold, News, Real, Running, System, Turn, Watch, l
 use crate::looks::{COLOR, LOOKS, Look, Lut, Painter, Picture, Rgb, Wish, grade};
 use crate::obs::{Answer, Obs};
 use desktopus_core::studio::obs::{Effects, Status};
+use crate::laptop::Laptop;
 use desktopus_core::studio::{Kind, camera, microphone};
 use kit::iced::Color;
 use kit::iced::widget::image::Handle;
@@ -52,19 +53,31 @@ impl Studio {
 impl Source for Studio {
     /// Lists cameras and microphones. Turns nothing on.
     fn list(&self) -> Result<Vec<Device>> {
-        Ok(self.0.system.devices()?.into_iter().map(|d| {
+        let mut all = self.0.system.devices()?;
+        // A MacBook is one thing on the desk, not a camera and a microphone. Nothing of its camera can be set.
+        let own = self.0.system.macbook().map(|mac| {
+            all.retain(|d| !d.built_in || d.kind != Kind::Camera);
+            let microphone = all.iter().position(|d| d.built_in).map(|i| all.remove(i)).map(|d| json!({ "key": d.key, "name": d.name, "hardware": d.hardware }));
+            Device {
+                id: "macbook".into(), kind: "laptop".into(), model3d: model_of("laptop", &format!("{} {}", mac.name, mac.detail)).map(Into::into), name: mac.name, maker: "Apple".into(), connected: true,
+                connection: mac.detail.split(',').next().filter(|d| !d.is_empty()).unwrap_or("Built in").into(),
+                data: json!({ "microphone": microphone }), ..Default::default()
+            }
+        });
+        Ok(own.into_iter().chain(all.into_iter().map(|d| {
             let (title, detail) = names(&d.name);
             let camera = d.kind == Kind::Camera;
             let short = [" stream camera", " streamcamera"].iter().find_map(|e| title.to_lowercase().ends_with(e).then(|| title.chars().take(title.chars().count() - e.len()).collect::<String>()));
             let (kind, name) = if camera { ("webcam", short.unwrap_or(title)) } else { ("mic", title) };
             Device {
-                id: d.key, kind: kind.into(), model3d: model_of(kind, &name).map(Into::into), name, connected: true, quiet: made(&d.name),
+                id: d.key, kind: kind.into(), model3d: model_of(kind, &name).map(Into::into), name, connected: true, quiet: d.quiet || made(&d.name),
                 connection: if !detail.is_empty() { detail } else if camera { "Camera".into() } else { "Microphone".into() },
                 data: json!({ "name": d.name, "hardware": d.hardware }), ..Default::default()
             }
-        }).collect())
+        })).collect())
     }
     fn open(&self, d: &Device, cx: &mut Cx) -> Box<dyn Page> {
+        if d.kind == "laptop" { return Laptop::new(d, self.0.clone(), cx).map_or_else(|| Box::new(kit::page::Away) as Box<dyn Page>, |l| Box::new(l)); }
         let Some(name) = d.data["name"].as_str() else { return Box::new(Away) };
         let info = Info { key: d.id.clone(), title: d.name.clone(), name: name.into(), hardware: d.data["hardware"] == true };
         if d.kind != "webcam" { return Box::new(Microphone::new(info, self.0.clone(), cx)); }
@@ -81,7 +94,7 @@ impl Page for Nothing {
     fn receive(&mut self, _: Box<dyn Any + Send>, _: &mut Cx) {}
 }
 
-struct Info { key: String, /** As people know it. */ title: String, /** As the system calls it. */ name: String, hardware: bool }
+pub(crate) struct Info { pub key: String, /** As people know it. */ pub title: String, /** As the system calls it. */ pub name: String, pub hardware: bool }
 
 fn percent(v: f64) -> String { format!("{}%", (v * 100.0).round() + 0.0) }
 fn plus(v: f64) -> String { format!("{}{}", if v > 0.0 { "+" } else { "" }, (v * 100.0).round() + 0.0) }
@@ -188,9 +201,9 @@ impl Camera {
         let mut buttons = vec![];
         if on { buttons.push(action("stop", "Stop the camera")); } else if self.shared.system.has_preview() { buttons.push(action("start", "Show my camera").primary().disabled(self.starting)); }
         if compare { buttons.push(action("before", "Show before").pressed(self.before)); }
-        let mut out = vec![Item::own("preview", move |t, w| controls::preview(t, w, picture.clone(), words))];
-        if !buttons.is_empty() { out.push(Item::actions("camera", "", buttons)); }
-        if !self.shared.system.has_preview() { out.push(Item::sentence("windows", "Desktopus shows the live picture on Windows only for now. The test picture shows the look.")); }
+        let mut out = vec![Item::own("preview", move |t, w| controls::preview(t, w, picture.clone(), words)).pinned()];
+        if !buttons.is_empty() { out.push(Item::actions("camera", "", buttons).pinned()); }
+        if !self.shared.system.has_preview() { out.push(Item::sentence("windows", "Desktopus shows the live picture on Windows and macOS only for now. The test picture shows the look.")); }
         out
     }
     fn look_tab(&self) -> Vec<Item> {
@@ -351,7 +364,7 @@ impl Page for Camera {
 
 // ---- microphones ----
 
-struct Microphone {
+pub(crate) struct Microphone {
     info: Info, shared: Arc<Shared>, post: Post,
     level: Option<microphone::State>, problem: String,
     effects: Effects,
@@ -362,7 +375,7 @@ struct Microphone {
     obs: Obs,
 }
 impl Microphone {
-    fn new(info: Info, shared: Arc<Shared>, cx: &mut Cx) -> Self {
+    pub(crate) fn new(info: Info, shared: Arc<Shared>, cx: &mut Cx) -> Self {
         let saved = cx.services.memory.get(&format!("effects:{}", info.key));
         let obs = Obs::new(Kind::Microphone, info.title.clone(), info.name.clone(), info.hardware, shared.clone(), cx);
         let me = Self { level: None, problem: String::new(), effects: serde_json::from_value(saved).unwrap_or_else(|_| PRESETS[1].effects()), starting: false, listening: false, live: None, turn: 0, heard: Arc::default(), peak: 0.0, asking: false, obs, post: cx.post.clone(), info, shared };
@@ -379,7 +392,7 @@ impl Microphone {
         let (system, key, post) = (self.shared.system.clone(), self.info.key.clone(), self.post.clone());
         self.shared.queue.put(format!("{key} {id}"), move |newest| { let got = job(&*system, &key); post.send(Msg::Level(got, done, again, newest())); });
     }
-    fn read(&self) { self.send("read", None, false, |s, key| s.microphone_read(key)); }
+    pub(crate) fn read(&self) { if !self.info.hardware { return; } self.send("read", None, false, |s, key| s.microphone_read(key)); }
     fn change(&mut self, change: impl FnOnce(&mut microphone::Level)) {
         let Some(l) = &mut self.level else { return };
         change(&mut l.level);
@@ -389,6 +402,8 @@ impl Microphone {
     fn level_items(&self) -> Vec<Item> {
         self.level.iter().flat_map(|l| [Item::slider("level", "Input level", l.level.percent.into(), 0.0..=100.0, 1.0).unit("%").part("knob"), Item::toggle("mute", "Mute in every app", l.level.muted).part("led")]).collect()
     }
+    /// The meter moves without turning the microphone on.
+    fn passive(&self) -> bool { self.info.hardware && self.shared.system.has_peak() }
     fn set(&mut self, effects: Effects, cx: &Cx) { self.effects = effects; self.keep(cx); }
     fn keep(&self, cx: &Cx) { cx.services.memory.set(&format!("effects:{}", self.info.key), json!(self.effects)); }
     fn slide(&mut self, effect: &str, id: &str, v: f64) {
@@ -400,7 +415,7 @@ impl Microphone {
     fn input_tab(&self) -> Vec<Item> {
         let (on, peak) = (self.on(), self.peak);
         let mut out = vec![
-            Item::own("meter", move |t, _| controls::meter(t, "Level now", peak, on)).note(if on { "Live, nothing is recorded." } else if self.info.hardware { "Moves when an app uses the microphone." } else { "The microphone is off." }),
+            Item::own("meter", move |t, _| controls::meter(t, "Level now", peak, on)).note(if on { "Live, nothing is recorded." } else if self.passive() { "Moves when an app uses the microphone." } else { "The microphone is off." }),
             Item::actions("test", "", vec![if on { action("stop", "Stop the microphone") } else { action("start", "Test my microphone").primary().disabled(self.starting) }]),
         ];
         if on { out.push(Item::toggle("listen", "Hear myself", self.listening).note("Without the effects. Put on headphones first, or the speakers will howl.")); }
@@ -434,7 +449,7 @@ impl Page for Microphone {
     fn event(&mut self, item: &str, e: Event, cx: &mut Cx) {
         match (item, e) {
             ("meter", _) => {
-                if self.on() { self.peak = self.heard.peak(); } else if self.info.hardware && !std::mem::replace(&mut self.asking, true) {
+                if self.on() { self.peak = self.heard.peak(); } else if self.passive() && !std::mem::replace(&mut self.asking, true) {
                     let (system, key) = (self.shared.system.clone(), self.info.key.clone());
                     cx.work(move || Msg::Peak(system.microphone_peak(&key).ok()));
                 }

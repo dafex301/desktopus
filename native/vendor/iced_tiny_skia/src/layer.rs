@@ -281,6 +281,16 @@ impl Layer {
                         && bounds_a == bounds_b
                         && transformation_a == transformation_b
                 }
+                // An icon that is made anew for every picture still looks the same.
+                (Item::Live(a), Item::Live(b)) => a == b,
+                (
+                    Item::Group(a, bounds_a, transformation_a),
+                    Item::Group(b, bounds_b, transformation_b),
+                ) => {
+                    bounds_a == bounds_b
+                        && transformation_a == transformation_b
+                        && a == b
+                }
                 _ => false,
             },
         );

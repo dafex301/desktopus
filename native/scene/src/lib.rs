@@ -16,6 +16,7 @@ pub mod files;
 mod geo;
 mod ink;
 mod keyboard;
+mod laptop;
 mod legend;
 mod make;
 mod mouse;
@@ -47,7 +48,7 @@ pub struct Look {
     /// The card takes two columns.
     pub wide: bool,
 }
-const KINDS: [&str; 12] = ["keyboard", "mouse", "controller", "headset", "mic", "webcam", "speaker", "interface", "pad", "tablet", "monitor", "other"];
+const KINDS: [&str; 13] = ["keyboard", "mouse", "controller", "headset", "mic", "webcam", "speaker", "interface", "pad", "tablet", "monitor", "laptop", "other"];
 /// What people see first on a product, and its other colours.
 fn shows(kind: &str) -> &'static [&'static str] {
     match kind { "mouse" => &["body", "side", "wheel", "rim", "accent"], "controller" => &["body", "key", "stick", "dpad", "face", "accent"], "keyboard" => &["cap", "frame", "modifier", "accent", "ink"], _ => &["body"] }

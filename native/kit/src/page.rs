@@ -31,7 +31,7 @@ impl Services {
 pub struct Device {
     /// The same every time for this physical thing.
     pub id: String,
-    /// keyboard mouse controller headset mic webcam interface speaker monitor pad tablet other
+    /// keyboard mouse controller headset mic webcam interface speaker monitor laptop pad tablet other
     pub kind: String,
     pub name: String,
     pub maker: String,

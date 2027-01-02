@@ -69,7 +69,9 @@ fn with<T>(key: &str, job: impl FnOnce(&dyn Microphone) -> Result<T>) -> Result<
     let device = super::find(key)?;
     #[cfg(windows)]
     return super::windows::with_microphone(&device.path, |mic| job(mic));
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    return super::macos::with_microphone(&device.path, |mic| job(mic));
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = (device, job);
         Err("On this system Desktopus cannot reach the microphone's own settings".into())

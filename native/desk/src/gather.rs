@@ -26,7 +26,11 @@ fn product(name: &str) -> String {
     });
     plain(&rest.map(|(_, w)| *w).collect::<String>())
 }
-const ORDER: [&str; 12] = ["keyboard", "mouse", "controller", "headset", "mic", "webcam", "interface", "speaker", "monitor", "pad", "tablet", "other"];
+const ORDER: [&str; 13] = ["laptop", "keyboard", "mouse", "controller", "headset", "mic", "webcam", "interface", "speaker", "monitor", "pad", "tablet", "other"];
+
+/// What older versions listed on a Mac, before a MacBook was one device: parts of the computer itself, and a camera and a
+/// microphone that stood for all of them. They are no longer something that could be connected again.
+fn was_inside(id: &str) -> bool { cfg!(target_os = "macos") && ["camera:any", "microphone:any", "0000:0000", "05ac:0000", "05ac:8104"].contains(&id) }
 
 fn alike(a: &Device, b: &Device) -> bool { a.name == b.name && a.maker == b.maker && a.kind == b.kind }
 
@@ -48,7 +52,7 @@ pub fn gather(lists: Vec<Option<Vec<Device>>>, known: &BTreeMap<String, Device>,
         name.len() > 4 && all.iter().any(|d| matches!(d.kind.as_str(), "webcam" | "speaker" | "interface" | "headset") && !d.quiet && (product(&d.name) == name || d.also.as_ref().is_some_and(|a| product(a) == name)))
     }).collect();
     if extra.len() < mics.len() { for m in extra { all[m].quiet = true; } }
-    for k in known.values() {
+    for k in known.values().filter(|k| !was_inside(&k.id)) {
         // The same product can have another id, for example on its cable and on its receiver.
         if !all.iter().any(|d| d.id == k.id || alike(d, k)) {
             all.push(Device { battery: None, connected: false, ..k.clone() });
@@ -88,7 +92,7 @@ impl Desk {
         let known: BTreeMap<String, Device> = load(&services.memory, "known");
         let mut before: Vec<Device> = vec![];
         // The same product can have another id, for example on its cable and on its receiver.
-        for d in known.into_values().filter(|d| d.source < sources.len()) { if !before.iter().any(|b| alike(b, &d)) { before.push(Device { connected: true, ..d }); } }
+        for d in known.into_values().filter(|d| d.source < sources.len() && !was_inside(&d.id)) { if !before.iter().any(|b| alike(b, &d)) { before.push(Device { connected: true, ..d }); } }
         let n = sources.len();
         let mut desk = Self { services, sources, found: vec![], round: vec![], heard: vec![false; n], looks: HashMap::new(), colors: HashMap::new() };
         desk.found = gather(vec![None; n], &BTreeMap::new(), &before);
@@ -110,7 +114,7 @@ impl Desk {
         // Not earlier: until all have answered, one product can be there twice.
         if last {
             // Only the way it is connected now, so that it is not there twice at the next start.
-            known.retain(|id, k| !self.shown().iter().any(|d| d.connected && d.id != *id && alike(d, k)));
+            known.retain(|id, k| !was_inside(id) && !self.shown().iter().any(|d| d.connected && d.id != *id && alike(d, k)));
             for d in self.shown().into_iter().filter(|d| d.connected) { known.insert(d.id.clone(), Device { quiet: false, also: None, ..d.clone() }); }
             keep(memory, "known", known);
         }

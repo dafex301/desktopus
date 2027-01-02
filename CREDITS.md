@@ -125,7 +125,7 @@ The same MIT licence covers them all.
 ## Window, 3D view and icon
 
 - [iced](https://github.com/iced-rs/iced) by Héctor Ramón and its contributors (MIT) is the toolkit the window is made with. Its
-  package `iced_tiny_skia` is in `native/vendor` with changes for smoother drawing, and with its
+  package `iced_tiny_skia` is in `native/vendor` with changes for smoother drawing and its own way to show a window on a Mac, and with its
   [licence](native/vendor/iced_tiny_skia/LICENSE).
 - [tiny-skia](https://github.com/linebender/tiny-skia) (BSD-3-Clause) draws the shapes, and [cpal](https://github.com/RustAudio/cpal)
   (Apache-2.0) listens to microphones.

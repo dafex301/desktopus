@@ -3,7 +3,7 @@
 use crate::looks::{Painter, Picture, Wish};
 use desktopus_core::store::Store;
 use desktopus_core::studio::obs::{Applied, Effects, Obs, Status};
-use desktopus_core::studio::{self, Device, Kind, camera, look, microphone};
+use desktopus_core::studio::{self, Device, Kind, Mac, camera, look, microphone};
 use kit::iced::widget::image::Handle;
 use kit::{Post, Result};
 use std::path::PathBuf;
@@ -47,6 +47,10 @@ pub trait System: Send + Sync {
     /// Whether cameras can be shown on this system.
     fn has_preview(&self) -> bool { true }
     fn open_camera(&self, key: &str) -> Result<Box<dyn Pictures>>;
+    /// Whether the system tells how loud a microphone is while another program listens to it.
+    fn has_peak(&self) -> bool { true }
+    /// The MacBook this is, if it is one, with everything that is built into it on one page.
+    fn macbook(&self) -> Option<Mac> { None }
     fn open_microphone(&self, key: &str) -> Result<Box<dyn Ear>>;
 }
 
@@ -89,12 +93,19 @@ impl System for Real {
     }
     fn obs_create_source(&self, kind: Kind, name: &str) -> Result<Status> { self.obs(|o| o.create_source(kind, name)) }
     fn obs_virtual_camera(&self, on: bool) -> Result<Status> { self.obs(|o| o.virtual_camera(on)) }
-    fn has_preview(&self) -> bool { cfg!(windows) }
-    #[cfg(windows)]
+    fn has_peak(&self) -> bool { cfg!(windows) }
+    fn macbook(&self) -> Option<Mac> { studio::macbook() }
+    fn has_preview(&self) -> bool { cfg!(any(windows, target_os = "macos")) }
+    #[cfg(any(windows, target_os = "macos"))]
     fn open_camera(&self, key: &str) -> Result<Box<dyn Pictures>> { Ok(Box::new(crate::camera::Camera::open(&self.path(key)?)?)) }
-    #[cfg(not(windows))]
-    fn open_camera(&self, _: &str) -> Result<Box<dyn Pictures>> { Err("The live picture works on Windows only for now".into()) }
-    fn open_microphone(&self, key: &str) -> Result<Box<dyn Ear>> { Ok(Box::new(crate::audio::Microphone::open(&self.path(key)?)?)) }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    fn open_camera(&self, _: &str) -> Result<Box<dyn Pictures>> { Err("The live picture works on Windows and macOS only for now".into()) }
+    fn open_microphone(&self, key: &str) -> Result<Box<dyn Ear>> {
+        // Without permission macOS would only give silence.
+        #[cfg(target_os = "macos")]
+        crate::camera::allow(false)?;
+        Ok(Box::new(crate::audio::Microphone::open(&self.path(key)?)?))
+    }
 }
 impl Real {
     /// What the system calls the device. Empty for "whatever is the usual one".

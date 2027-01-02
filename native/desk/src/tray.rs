@@ -25,8 +25,13 @@ fn icon_event(e: TrayIconEvent) -> Option<Event> {
     let (x, y) = (rect.position.x, rect.position.y);
     Some(match button_state { MouseButtonState::Down => Event::Press, MouseButtonState::Up => Event::Click([x, y, x + f64::from(rect.size.width), y + f64::from(rect.size.height)]) })
 }
+/// The menu bar of macOS wants a shape, which it draws white or black like the icons beside it. Elsewhere the icon keeps its color.
+#[cfg(target_os = "macos")]
+const PICTURE: &[u8] = include_bytes!("../../../app/icons/tray-mac.png");
+#[cfg(not(target_os = "macos"))]
+const PICTURE: &[u8] = include_bytes!("../../../app/icons/tray.png");
 fn picture() -> Result<Icon> {
-    let mut png = png::Decoder::new(&include_bytes!("../../../app/icons/tray.png")[..]).read_info().map_err(|e| e.to_string())?;
+    let mut png = png::Decoder::new(PICTURE).read_info().map_err(|e| e.to_string())?;
     let mut rgba = vec![0; png.output_buffer_size()];
     let size = png.next_frame(&mut rgba).map_err(|e| e.to_string())?;
     Icon::from_rgba(rgba, size.width, size.height).map_err(|e| e.to_string())
@@ -40,7 +45,11 @@ impl Parts {
         let too = tell.clone();
         MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |e: MenuEvent| if let Some(e) = menu_event(&e.id.0) { too(e) })));
         TrayIconEvent::set_event_handler(Some(move |e| if let Some(e) = icon_event(e) { tell(e) }));
-        let icon = TrayIconBuilder::new().with_id("main").with_icon(picture()?).with_tooltip("Desktopus").with_menu(Box::new(menu)).with_menu_on_left_click(false).build();
+        #[cfg(target_os = "macos")]
+        let icon = TrayIconBuilder::new().with_icon_templated(picture()?);
+        #[cfg(not(target_os = "macos"))]
+        let icon = TrayIconBuilder::new().with_icon(picture()?);
+        let icon = icon.with_id("main").with_tooltip("Desktopus").with_menu(Box::new(menu)).with_menu_on_left_click(false).build();
         Ok(Self { icon: icon.map_err(|e| e.to_string())?, start })
     }
     fn tooltip(&self, text: &str) { let _ = self.icon.set_tooltip(Some(text)); }
@@ -95,4 +104,16 @@ mod tests {
     }
     #[test]
     fn the_icon_can_be_read() { picture().unwrap(); }
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn the_icon_in_the_menu_bar_is_only_a_shape() {
+        let mut png = png::Decoder::new(PICTURE).read_info().unwrap();
+        let mut px = vec![0; png.output_buffer_size()];
+        let size = png.next_frame(&mut px).unwrap();
+        assert_eq!((size.width, size.height, size.color_type), (72, 72, png::ColorType::Rgba));
+        assert!(px.as_chunks::<4>().0.iter().all(|p| p[..3] == [0; 3]));
+        let there = |x: usize, y: usize| px[(y * 72 + x) * 4 + 3] > 200;
+        // Its head is there, its eyes and the corner are holes.
+        assert!(there(36, 20) && !there(22, 31) && !there(49, 31) && !there(1, 1));
+    }
 }

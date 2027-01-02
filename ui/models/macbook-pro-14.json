@@ -1,0 +1,12 @@
+{
+  "id": "macbook-pro-14",
+  "kind": "laptop",
+  "notes": "Body and screen from the maker's technical specifications for the M4 Pro model of 2024. The keyboard is the US one. Trackpad, grilles and key sizes are estimates. Notch and ports were measured in the maker's pictures.",
+  "size": {"width": 312.6, "height": 15.5, "depth": 221.2},
+  "bezel": {"sides": 5.1, "top": 5, "bottom": 16.8, "corner": 6},
+  "notch": {"width": 37, "height": 6.6},
+  "finishes": {
+    "Space Black": {"body": {"color": "#3f3f42", "metalness": 0.55, "roughness": 0.42}, "well": "#040405", "key": "#09090b", "ink": "#f2f3f5", "trackpad": {"color": "#3c3c3f", "metalness": 0.4, "roughness": 0.36}},
+    "Silver": {"body": {"color": "#d3d5d7", "metalness": 0.55, "roughness": 0.42}, "well": "#040405", "key": "#09090b", "ink": "#f2f3f5", "trackpad": {"color": "#cfd1d3", "metalness": 0.4, "roughness": 0.36}}
+  }
+}
