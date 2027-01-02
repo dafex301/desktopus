@@ -21,6 +21,7 @@ only headings (three #) and bullets. New lines go under "Unreleased", and `node 
 
 - On a Mac, inner parts of the computer such as als-temp and cma are no longer offered as devices.
 - On a Mac, Desktopus can ask for the camera and the microphone. Before, macOS refused without a question.
+- On Linux, a package for notifications with two known security holes was replaced by its fixed version.
 
 ## 0.1.4 - 2026-12-28
 
