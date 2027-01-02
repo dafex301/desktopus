@@ -1083,7 +1083,7 @@ dependencies = [
 
 [[package]]
 name = "desk"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "auto-launch",
  "desktopus-core",
@@ -1106,7 +1106,7 @@ dependencies = [
 
 [[package]]
 name = "desktopus-app"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "auto-launch",
  "desktopus-core",
@@ -1124,7 +1124,7 @@ dependencies = [
 
 [[package]]
 name = "desktopus-core"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "base64 0.23.1",
  "ddc",
@@ -1148,7 +1148,7 @@ dependencies = [
 
 [[package]]
 name = "desktopus-native"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "bytemuck",
  "bytes",
@@ -2880,7 +2880,7 @@ dependencies = [
 
 [[package]]
 name = "kit"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "desktopus-core",
  "iced",
@@ -4075,7 +4075,7 @@ dependencies = [
 
 [[package]]
 name = "pages-hid"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "desktopus-core",
  "kit",
@@ -4085,7 +4085,7 @@ dependencies = [
 
 [[package]]
 name = "pages-media"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "block2 0.6.2",
  "bytemuck",
@@ -4107,7 +4107,7 @@ dependencies = [
 
 [[package]]
 name = "pages-monitor"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "desktopus-core",
  "kit",
@@ -4788,7 +4788,7 @@ dependencies = [
 
 [[package]]
 name = "scene"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "desktopus-core",
  "earcut",
@@ -5264,7 +5264,7 @@ dependencies = [
 
 [[package]]
 name = "soft"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "glam 0.34.4",
  "meshopt",
@@ -6247,7 +6247,7 @@ checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
 name = "update"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "desktopus-core",
  "dirs 7.0.0",

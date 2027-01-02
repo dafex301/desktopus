@@ -3,7 +3,7 @@
 What is new for people who use Desktopus. The entry of a version is also the text the app shows under "What's new", so it holds
 only headings (three #) and bullets. New lines go under "Unreleased", and `node tools/version.mjs 0.2.0` gives them their number.
 
-## Unreleased
+## 0.1.5 - 2027-01-02
 
 ### New
 
@@ -15,6 +15,7 @@ only headings (three #) and bullets. New lines go under "Unreleased", and `node 
 - The picture of a camera stays in view while you change its look, color or settings.
 - On a Mac, the window and the 3D view move smoothly, also on a Retina screen. While nothing moves, Desktopus hardly uses the processor.
 - The icon in the menu bar of a Mac is white or black, like the ones beside it.
+- The guide for your AI assistant now also leads to usb-rea when nobody knows your device yet.
 
 ### Fixed
 
